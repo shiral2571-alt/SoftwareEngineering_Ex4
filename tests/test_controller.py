@@ -1,0 +1,55 @@
+"""Controller (SRS FR-11 .. FR-13, NFR-5)."""
+
+from src.config import ControlConfig
+from src.control.controller import STRAIGHT, Controller, target_point
+from src.vision.lane_detector import DASHED, LOST, LaneResult
+
+
+def lane_to(x, z=6.0, mode=DASHED):
+    """A straight middle line from the car to the floor point (x, z), in h."""
+    ground = [(x * t, z * t) for t in (0.3, 0.6, 1.0, 1.3)]
+    return LaneResult(path=[], path_ground=ground, mode=mode, confidence=1, surface="board",
+                      origin=(240, 270), frame_size=(480, 270), roi_top_y=150, camera=(240, 135, 288))
+
+
+def lost_lane():
+    return LaneResult(path=[], path_ground=[], mode=LOST, confidence=0, surface="board", origin=(240, 270),
+                      frame_size=(480, 270), roi_top_y=150)
+
+
+def test_straight_line_gives_straight_wheel():
+    cmd = Controller(ControlConfig()).update(lane_to(0.0), 0.04)
+    assert cmd.wheel == STRAIGHT
+    assert cmd.target is not None
+
+
+def test_line_to_the_right_steers_right_and_slows_down():
+    cfg = ControlConfig()
+    straight = Controller(cfg).update(lane_to(0.0), 0.04)
+    right = Controller(cfg).update(lane_to(1.0), 0.04)
+    left = Controller(cfg).update(lane_to(-1.0), 0.04)
+    assert right.wheel > STRAIGHT > left.wheel
+    assert right.wheel - STRAIGHT == STRAIGHT - left.wheel
+    assert right.speed < straight.speed
+
+
+def test_commands_stay_in_range():
+    cfg = ControlConfig()
+    for x in (-50, -3, 0, 3, 50):
+        cmd = Controller(cfg).update(lane_to(x), 0.04)
+        assert 0 <= cmd.wheel <= 100
+        assert cfg.min_speed <= cmd.speed <= cfg.max_speed
+
+
+def test_lost_line_slows_then_stops():
+    ctl = Controller(ControlConfig(lost_speed=20, stop_after_lost=0.2))
+    first = ctl.update(lost_lane(), 0.1)
+    assert first.speed == 20 and first.wheel == STRAIGHT
+    ctl.update(lost_lane(), 0.1)
+    assert ctl.update(lost_lane(), 0.1).speed == 0
+
+
+def test_target_point_picks_first_point_far_enough():
+    path = [(0, 1), (0, 3), (0, 6)]
+    assert target_point(path, (0, 0), 2) == (0, 3)
+    assert target_point(path, (0, 0), 50) == (0, 6)

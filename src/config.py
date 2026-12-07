@@ -1,0 +1,120 @@
+"""All tunable parameters in one place (SRS FR-14).
+
+Defaults live in the dataclasses below. `config.toml` in the repo root overrides any of them,
+so parameters can be tuned without touching code.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field, fields, is_dataclass
+from pathlib import Path
+
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.toml"
+
+
+@dataclass
+class VisionConfig:
+    """Lane detection. Distances on the ground are in units of the camera's height above the floor (h)."""
+
+    # Every frame is resized to this width before processing (resolution independence, FR-8b).
+    work_width: int = 480
+    # Line color: "auto" (decide per frame), "board" (black lines on white), "mat" (white lines on dark).
+    track: str = "auto"
+    # "auto": the floor view is a board if at least this fraction of it is bright and colorless.
+    auto_bright_threshold: int = 150  # "bright" = HSV value above this
+    board_white_fraction: float = 0.3
+    # On the mat, line pixels must be whitish: saturation (0-255) at most this.
+    mat_max_saturation: int = 70
+
+    # --- camera model for the bird's-eye view (measured from the sample videos) ---
+    horizon: float = 0.5  # horizon row, fraction of image height
+    focal: float = 0.6  # focal length, fraction of image width (0.6 = about 80 deg field of view)
+    camera_x: float = 0.5  # optical center column, fraction of image width
+    # Area of the floor that is analyzed: X = -bev_x .. +bev_x to the sides, up to bev_z ahead.
+    bev_x: float = 4.0
+    bev_z: float = 12.0
+    bev_ppu: int = 20  # bird's-eye pixels per h
+
+    # --- track size, per surface (measured on the sample videos), in h ---
+    road_width_board: float = 3.0  # distance between the two solid edge lines
+    road_width_mat: float = 5.6
+    dash_period_board: float = 1.4  # distance from one dash to the next
+    dash_period_mat: float = 2.0
+
+    # --- line pixels ---
+    line_kernel: int = 13  # bird's-eye pixels; must be wider than a line
+    min_line_contrast: int = 40  # 0-255, after the top-hat / black-hat filter
+
+    # --- dashes and solid lines (sizes in h) ---
+    dash_min_length: float = 0.25
+    dash_max_length: float = 1.8
+    dash_min_width: float = 0.06
+    dash_max_width: float = 0.35
+    dash_min_fill: float = 0.6
+    edge_min_length: float = 2.5  # a blob at least this long is a solid line
+    edge_max_bend: float = 1.0  # solid lines wider than this (curved in view) are not used for the fallback
+
+    # --- linking dashes into the middle line ---
+    # center-to-center distance between linked dashes, in dash periods (2.3 allows one missing dash)
+    link_min_periods: float = 0.45
+    link_max_periods: float = 2.3
+    link_max_angle_deg: float = 35.0
+    min_dashes: int = 2
+    start_max_z: float = 6.0  # the chain must start within this distance ahead of the camera
+    # Scoring of candidate chains.
+    start_dist_weight: float = 1.0  # per h of distance between the chain start and the expected position
+    side_weight: float = 2.0  # bonus when solid lines are seen half a road width to the side
+    on_edge_weight: float = 4.0  # penalty when the chain runs on top of a solid line
+
+    # Keep the last good line for this many frames when detection fails.
+    hold_frames: int = 8
+
+
+@dataclass
+class ControlConfig:
+    # Target point: this far ahead along the middle line, in camera heights (h) on the floor.
+    lookahead: float = 5.0
+    # Steering: wheel offset (in %) per degree of target angle.
+    steer_gain: float = 1.5
+    # Damping on change of the target angle.
+    steer_damping: float = 0.0
+    max_wheel_offset: float = 50.0  # % from straight (50 = full lock)
+    # Speed in % of the configured maximum.
+    max_speed: float = 60.0
+    min_speed: float = 30.0
+    # Slow down this much per % of wheel offset.
+    speed_per_wheel: float = 0.8
+    # When the line is lost: this speed, then stop after `stop_after_lost` seconds.
+    lost_speed: float = 20.0
+    stop_after_lost: float = 1.0
+
+
+@dataclass
+class Config:
+    vision: VisionConfig = field(default_factory=VisionConfig)
+    control: ControlConfig = field(default_factory=ControlConfig)
+
+
+def _apply(obj, values: dict) -> None:
+    for f in fields(obj):
+        if f.name not in values:
+            continue
+        current = getattr(obj, f.name)
+        if is_dataclass(current):
+            _apply(current, values[f.name])
+        else:
+            setattr(obj, f.name, type(current)(values[f.name]))
+    unknown = set(values) - {f.name for f in fields(obj)}
+    if unknown:
+        raise ValueError(f"Unknown config keys in [{type(obj).__name__}]: {sorted(unknown)}")
+
+
+def load_config(path: str | Path | None = None) -> Config:
+    """Defaults, overridden by the TOML file (if it exists)."""
+    cfg = Config()
+    p = Path(path) if path else DEFAULT_CONFIG_PATH
+    if p.exists():
+        with open(p, "rb") as fh:
+            _apply(cfg, tomllib.load(fh))
+    return cfg
