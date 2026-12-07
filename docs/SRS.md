@@ -1,0 +1,233 @@
+# Software Requirements Specification (SRS)
+
+**Project:** The Amazing Race – Real-time Autonomous Control of an FPV RC Car
+**Course:** Software Engineering, Ex4
+**Version:** 0.1 (Stage 1 draft)
+
+---
+
+## 1. Introduction
+
+### 1.1 Purpose
+This document defines what the system must do and how well it must do it. It is the reference for
+design, testing and the final demo. Requirements have IDs (`FR-…`, `NFR-…`) so that tests and
+results can point back to them.
+
+### 1.2 Scope
+The system drives a mini FPV RC car around a lane-marked floor track autonomously, using only
+the car's camera video. It runs the same pipeline on three frame sources: recorded videos,
+a simulator, and the live car. Students control it through a simple smartphone web app.
+See the [README](../README.md#scope) for in/out of scope.
+
+### 1.3 Definitions
+| Term | Meaning |
+|---|---|
+| FPV | First-person view: the video from the camera on the car's roof |
+| Frame source | Anything that yields frames: video file, simulator, RTSP stream from the car |
+| Command sink | Anything that receives `(wheel, speed)`: the car (UDP), the simulator, or a log only |
+| Wheel | Steering command in percent: 0 % = full left, 50 % = straight, 100 % = full right (e.g. 55 % = slightly right) |
+| Speed | Forward throttle in percent: 0 % = stopped, 100 % = maximum allowed speed. No reverse |
+| Lane center / middle line | The path the car should follow, halfway between the lane's left and right boundaries |
+| Lap | One full round of the track, back to the start line |
+| Run | One autonomous session from Start to Stop |
+| Overlay | The frame with the middle line (yellow) and the Wheel/Speed values drawn on it |
+
+### 1.4 References
+- Ex4 assignment: "The Amazing Race: Real-time Autonomous Control of RC cars"
+- Course starter repo: [naomital/my-car-control](https://github.com/naomital/my-car-control)
+- [Simulator technical review](simulator_review.md)
+
+---
+
+## 2. Overall description
+
+### 2.1 Product perspective
+```
+ Frame source            Pipeline (core)                      Command sink
+ ┌──────────────┐   ┌────────────────────────────────┐   ┌────────────────────┐
+ │ video file   │   │ Lane detector → Controller     │   │ car (UDP packets)  │
+ │ simulator    │──►│      │              │          │──►│ simulator          │
+ │ car (RTSP)   │   │      └── Overlay ◄──┘          │   │ none (offline)     │
+ └──────────────┘   │ Recorder: video, overlay, CSV  │   └────────────────────┘
+                    └───────────────┬────────────────┘
+                                    │ HTTP
+                           Smartphone web app
+```
+The core never imports the car, simulator or web code directly; it uses only the
+frame-source and command-sink interfaces.
+
+### 2.2 Users
+| User | Needs |
+|---|---|
+| Student / operator (not necessarily CS) | Connect to the car, press Start, watch, press Stop, get the recording. Minimal setup |
+| Developer (us) | Run on videos and in the simulator, tune parameters, run tests and benchmarks |
+| Course staff | Watch the live demo, check laps, read the CSV and recordings |
+
+### 2.3 Operating environment
+- A laptop (Windows/macOS/Linux) with Python 3 and WiFi, connected to the car's WiFi network.
+- The car's camera streams video over RTSP (`rtsp://172.16.11.1/live/ch00_1`) and accepts
+  16-byte UDP drive packets on `172.16.11.1:23458` (byte 9 steering, byte 10 throttle,
+  `0x80` = center/stop, byte 14 = XOR checksum of bytes 9, 10, 11).
+- A smartphone browser on the same network as the laptop.
+- The track: a printed road mat with white lane lines and colorful non-lane decorations,
+  indoors, under changing light.
+
+### 2.4 Constraints
+- C-1: No human in the loop during a race.
+- C-2: Must run in real time on an ordinary student laptop (no GPU assumed).
+- C-3: Python + OpenCV (team decision); the web app uses a lightweight Python web server.
+- C-4: Large media files are not stored in git.
+- C-5: The track layout may change; no hard-coded track geometry.
+
+### 2.5 Assumptions and dependencies
+- A-1: Sample videos are 1920×1080 at ~25 fps. The live RTSP stream's resolution and frame
+  rate may differ; to be measured when we get the car.
+- A-2: The car's packet format and steering/throttle ranges match the starter repo;
+  to be verified and calibrated on our car.
+- A-3: The laptop can keep a stable WiFi link to the car within the track area.
+- A-4: The lane is bounded by white lines (solid edges and/or dashed center line). If a race
+  track uses different markings, the color thresholds are configurable.
+
+---
+
+## 3. Functional requirements
+
+### 3.1 Frame sources and command sinks
+| ID | Requirement |
+|---|---|
+| FR-1 | The system shall read frames from a recorded video file, at the file's own frame rate. |
+| FR-2 | The system shall read frames from the simulator. |
+| FR-3 | The system shall read frames from the car's live RTSP stream, always using the newest frame (drop stale frames). |
+| FR-4 | The system shall send `(wheel, speed)` to the car as UDP packets, converting percent to the car's byte values and computing the checksum. |
+| FR-5 | The system shall send `(wheel, speed)` to the simulator. |
+| FR-6 | The system shall support running with no sink (offline analysis of a video). |
+
+### 3.2 Lane detection
+| ID | Requirement |
+|---|---|
+| FR-7 | For each frame, the system shall estimate the lane center (middle line) in the lower part of the image (the road area). |
+| FR-8 | Lane detection shall ignore non-lane decorations (curbs, grass, yellow paint, background above the horizon) as much as possible. |
+| FR-9 | The detector shall output a confidence value, and report "lane lost" when no reliable lane is found. |
+| FR-10 | When only one lane boundary is visible, the detector shall estimate the center from that boundary and the expected lane width. |
+
+### 3.3 Control
+| ID | Requirement |
+|---|---|
+| FR-11 | The controller shall compute Wheel (0–100 %) from the lane center's offset and heading. |
+| FR-12 | The controller shall compute Speed (0–100 %, forward only) so that the car is slower in sharp turns and faster on straights. |
+| FR-13 | When the lane is lost, the controller shall slow down; if it stays lost longer than a configurable time, it shall stop the car. |
+| FR-14 | Controller gains, speed limits and detection thresholds shall be configurable in one config file, without code changes. |
+
+### 3.4 Overlay and recording
+| ID | Requirement |
+|---|---|
+| FR-15 | The system shall draw the estimated middle line in **yellow** on the frame. |
+| FR-16 | The overlay shall show the current Wheel and Speed values in percent (e.g. "Wheel 55 %", "Speed 40 %"), and the lap timer when running a race. |
+| FR-17 | For every run the system shall save: the original video, the overlay video, and a CSV file. |
+| FR-18 | The CSV shall have exactly the columns `time,frame,wheel,speed`, one row per **original** video frame, at the original frame rate. |
+| FR-19 | Recordings shall be stored under `recordings/<date-time>_<source>/` with consistent file names. |
+
+### 3.5 Web app (smartphone)
+| ID | Requirement |
+|---|---|
+| FR-20 | The web app shall open in a phone browser with no installation. |
+| FR-21 | The web app shall have Start and Stop buttons for the autonomous run. Stop shall always stop the car immediately. |
+| FR-22 | The web app shall show the live overlay video and the current Wheel/Speed. |
+| FR-23 | The web app shall let the user choose the speed limit (e.g. slow / normal / fast) before a run. |
+| FR-24 | The web app shall show the status: connected / running / lane lost / stopped. |
+
+### 3.6 Simulator
+| ID | Requirement |
+|---|---|
+| FR-25 | The simulator shall render FPV frames from a camera position and angle similar to the real car (low, wide lens, horizon near mid-image). |
+| FR-26 | The simulator shall move the car using a simple vehicle model (steering angle + speed), with a steering range and top speed calibrated to the real car. |
+| FR-27 | The simulator shall support more than one track layout, including the course track, and report lap times and lane departures. |
+| FR-28 | The simulator shall optionally add realism effects: motion blur, noise, brightness changes, latency. |
+
+### 3.7 Benchmark and tuning
+| ID | Requirement |
+|---|---|
+| FR-29 | The system shall compute benchmark metrics for a run (see §4.4). |
+| FR-30 | The system shall support automatic tuning of controller parameters in the simulator, ranking parameter sets by the benchmark score. |
+
+---
+
+## 4. Non-functional requirements
+
+### 4.1 Performance
+| ID | Requirement |
+|---|---|
+| NFR-1 | Processing (detection + control + overlay) shall take ≤ 40 ms per frame on a typical laptop, so it keeps up with 25 fps. |
+| NFR-2 | End-to-end latency from frame capture to command sent shall be ≤ 100 ms on the live car (to be measured). |
+| NFR-3 | Commands shall be sent to the car at least 20 times per second. |
+
+### 4.2 Safety and reliability
+| ID | Requirement |
+|---|---|
+| NFR-4 | On Stop, quit, crash, or loss of video for > 0.5 s, the system shall send a stop command (speed 0 %, wheel 50 %). |
+| NFR-5 | Speed shall never exceed the configured limit. |
+| NFR-6 | A run shall not crash on a corrupted or missing frame; it shall skip the frame and continue. |
+
+### 4.3 Usability (KISS)
+| ID | Requirement |
+|---|---|
+| NFR-7 | A non-CS student shall be able to set up and start a run in ≤ 3 commands, following the README. |
+| NFR-8 | The web app shall have at most one screen with a few large buttons, usable on a phone. |
+
+### 4.4 Measurable success (benchmark)
+| ID | Metric | Target |
+|---|---|---|
+| NFR-9 | Laps completed in 1 minute on the course track, without leaving the lane | ≥ 1 (pass); maximize |
+| NFR-10 | Fraction of frames with the car inside the lane (simulator / race) | 100 % in a valid race |
+| NFR-11 | Mean absolute lane-center offset (normalized by lane width) | as low as possible; reported per run |
+| NFR-12 | Detection rate on the real sample videos (frames with confident lane) | ≥ 90 % |
+| NFR-13 | Processing FPS and latency | reported per run |
+
+### 4.5 Maintainability and portability
+| ID | Requirement |
+|---|---|
+| NFR-14 | Vision, control, simulator, car and web code shall be separate modules connected by small interfaces. |
+| NFR-15 | Core logic (detection, control, packet building, CSV writing) shall have automated tests (pytest). |
+| NFR-16 | The code shall run on Windows and macOS (both teammates' machines). |
+
+---
+
+## 5. External interfaces
+
+### 5.1 Car
+- **Video in:** RTSP H.264 stream, read with OpenCV.
+- **Commands out:** UDP, 16 bytes per packet. Mapping (to be calibrated):
+  Wheel 0–100 % → steering byte `0x40`–`0xC0` (50 % = `0x80`);
+  Speed 0–100 % → throttle byte `0x80` (stop) up to a configured maximum.
+
+### 5.2 Recording files
+- `original.mp4`, `overlay.mp4`, `commands.csv` per run.
+- `commands.csv` example:
+  ```
+  time,frame,wheel,speed
+  0.000,0,50.0,0.0
+  0.040,1,52.5,35.0
+  ```
+  `time` in seconds from the start of the video, `frame` = original frame index.
+
+### 5.3 Web app
+- HTTP server on the laptop; the phone opens `http://<laptop-ip>:<port>`.
+- Endpoints (draft): `GET /` page, `GET /video` live overlay stream, `POST /start`, `POST /stop`,
+  `GET /status`.
+
+---
+
+## 6. Acceptance criteria
+
+| Gate | Criteria | Requirements |
+|---|---|---|
+| Car gate 1 | Real sample video plays with yellow middle line and Wheel/Speed overlay, in real time; CSV + overlay video saved | FR-1, FR-7–FR-11, FR-15–FR-18, NFR-1 |
+| Car gate 2 | Simulator looks like the real video; controller completes laps in it | FR-2, FR-5, FR-25–FR-27 |
+| Pass | Live car completes 1 lap in < 1 minute in the lane, autonomously, started from the phone | FR-3, FR-4, FR-21, NFR-9 |
+| Race | Maximize laps in 1 minute; all runs recorded | NFR-9, FR-17–FR-19 |
+
+## 7. Open questions
+- Real RTSP resolution/frame rate and latency (A-1).
+- Exact steering range and throttle-to-speed relation of our car (A-2).
+- Race-day track: same mat or a different layout/markings? (C-5, A-4)
+- How laps are counted during the race (by staff, or should we detect the start line?).

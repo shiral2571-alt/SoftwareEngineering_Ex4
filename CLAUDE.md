@@ -83,7 +83,7 @@ This file is the shared memory between both machines – keep it current, keep i
 
 ## Status & decisions
 - [x] Stage 0 – repo skeleton, `.gitignore`, `requirements.txt`, smoke test.
-- [ ] Stage 1 – README (problem & scope), SRS, simulator review (`docs/`).
+- [x] Stage 1 – README (problem & scope), `docs/SRS.md`, `docs/simulator_review.md`.
 - [ ] Stage 2 – lane center + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output.
 - [ ] Stage 3 – controller (P/PD on lane offset, speed depends on steering).
 - [ ] Stage 4 – simulator close to the real FPV video; controller drives laps in it.
@@ -94,4 +94,11 @@ This file is the shared memory between both machines – keep it current, keep i
 Decisions so far:
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
-  adapters convert to raw car bytes.
+  adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.
+- Simulator: **custom lightweight Python + OpenCV sim** (top-down track image + kinematic bicycle
+  model + perspective projection to a low FPV camera). Rationale in `docs/simulator_review.md`.
+- Requirement IDs (FR-x / NFR-x) live in `docs/SRS.md`; reference them in tests and results.
+
+Sample videos (course Drive, in `data/`): 3 × 1920x1080 @ ~25 fps, 28–36 s. Track = printed road
+mat: dark asphalt, white dashed center line, solid white edges; red/white curbs, green grass and
+yellow paint are decorations, not lane lines. Camera is very low; horizon near mid-image.
