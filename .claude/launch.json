@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "webapp-sim",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["run_web.py", "--no-record"],
+      "port": 5000
+    }
+  ]
+}

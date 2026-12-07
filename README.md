@@ -4,7 +4,7 @@ Software Engineering course, Ex4. A small RC car with a WiFi camera on its roof 
 around a track: **no human in the loop**. Our computer watches the camera feed, finds the lane,
 and sends steering and speed commands in real time.
 
-> Status: Stage 7 started: car adapter and connection check, ready for the real car. See [CLAUDE.md](CLAUDE.md#status--decisions)
+> Status: phone web app done (stage 6); car adapter ready for the real car (stage 7). See [CLAUDE.md](CLAUDE.md#status--decisions)
 > for the live progress checklist.
 
 ## The problem
@@ -97,7 +97,7 @@ src/config.py  all parameters with defaults; config.toml overrides them
 src/control/ lane position -> wheel/speed controller
 src/sim/     simulator: tracks (track.py), car + FPV camera + scoring (simulator.py)
 src/car/     real car: protocol.py (UDP packets), video.py (newest-frame RTSP), link.py (safe sender)
-src/webapp/  smartphone web UI
+src/webapp/  phone web app: session.py (control loop: simulator / car / video), server.py (page + API)
 tests/       pytest tests
 data/        FPV input videos (download yourself, not committed)
 recordings/  race outputs: videos + CSV (not committed)
@@ -140,6 +140,35 @@ simulator; races are always autonomous. Every run is saved to
 path of the input video). The input video is not copied: it is already in `data/`.
 Parameters are in `config.toml`.
 
+## Phone web app
+
+```bash
+python run_web.py                     # with the simulator (no car needed)
+python run_web.py --car               # with the real car
+python run_web.py --video data/4.mp4  # with a recorded video (rehearsal)
+```
+
+It prints an address like `http://192.168.1.23:5000`; open it in the phone's browser. The phone
+must be on the same WiFi as the laptop (with the car: connect the phone to the car's WiFi too).
+The first time, Windows asks whether Python may use the network: **allow it**, or the phone can't connect.
+
+**Phone can't open the page?** University / office WiFi (e.g. the campus network) usually blocks
+devices from talking to each other ("client isolation"), so the phone can't reach the laptop even on
+the same network. Workarounds:
+- Turn on the **phone's hotspot**, connect the laptop to it, run `run_web.py` again and open the
+  first address it prints (e.g. `http://172.20.10.2:5000` on an iPhone hotspot).
+- Or turn on the **laptop's Mobile Hotspot** (Windows Settings > Network > Mobile hotspot), connect
+  the phone to it and open `http://192.168.137.1:5000`.
+- With the car this problem does not exist: both the laptop and the phone join the car's own WiFi.
+
+One page: live view with the yellow middle line, **START / STOP**, speed limit (Slow / Normal / Fast),
+Wheel / Speed / time, laps (simulator), and a "new start position" button (simulator).
+Every START..STOP is recorded to `recordings/` (original + overlay video, `commands.csv`, `summary.json`).
+
+**Safety:** STOP always works. The car also stops when the phone stops talking to the laptop for 3 s
+(closed page, phone asleep, WiFi lost), when the video is lost, and on any error in the control loop
+(the reason is shown on the phone).
+
 ## The real car
 
 ```
@@ -164,9 +193,8 @@ Parameters are in `config.toml`.
 Do not run the manufacturer's phone app at the same time. Rehearse without a car:
 `python check_car.py --video data/4.mp4`, `python run_car.py --video data/4.mp4`.
 
-**Phone (next stage):** the web app runs on the laptop. Easiest: connect the phone to the car's WiFi too
-and open `http://<laptop address>:5000`. Fallbacks: USB tethering phone-laptop, or a second WiFi
-adapter on the laptop.
+**Phone:** `python run_web.py --car` (see above). If the phone can't reach the laptop on the car's WiFi:
+USB tethering phone-laptop, or a second WiFi adapter on the laptop.
 
 **Safety:** the car stops on Space / Q, when the program ends or crashes, when the video freezes
 for 0.5 s, and when the control loop stops sending commands for 0.5 s (watchdog). It never reverses
