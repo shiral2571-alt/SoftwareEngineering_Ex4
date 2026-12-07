@@ -118,6 +118,7 @@ frame-source and command-sink interfaces.
 ### 3.3 Control
 | ID | Requirement |
 |---|---|
+| FR-10a | The system shall need no knowledge of the track layout, start point or driving direction: the car is placed anywhere on the track facing along the road, the user presses Start, and it follows the dashed line ahead of it. |
 | FR-11 | The controller shall compute Wheel (0–100 %) from the middle line's offset from the image center and its heading. |
 | FR-12 | The controller shall compute Speed (0–100 %, forward only) so that the car is slower in sharp turns and faster on straights. |
 | FR-13 | When the lane is lost, the controller shall slow down; if it stays lost longer than a configurable time, it shall stop the car. |
@@ -238,5 +239,4 @@ frame-source and command-sink interfaces.
 - Race-day track: printed mat or hand-drawn board, and which layout? (C-5, A-4)
 - ~~One lane or the whole road?~~ **Resolved:** the car may drive anywhere between the two solid
   edge lines; the algorithm follows the dashed center line.
-- Which direction around the track (or both)?
 - How laps are counted during the race (by staff, or should we detect the start line?).

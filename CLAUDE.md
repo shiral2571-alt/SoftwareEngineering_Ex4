@@ -98,6 +98,7 @@ Decisions so far:
 - **What to follow:** the car may drive anywhere between the two **solid edge lines** (both lanes).
   The algorithm tracks the **dashed center line**; when dashes are missing it falls back to
   the midpoint of the edge lines (SRS FR-7, FR-10). Leaving the edge lines = off track.
+  No map, start point or direction: place the car anywhere, press Start, it follows the line ahead (FR-10a).
 - Simulator: **custom lightweight Python + OpenCV sim** (top-down track image + kinematic bicycle
   model + perspective projection to a low FPV camera). Rationale in `docs/simulator_review.md`.
 - Requirement IDs (FR-x / NFR-x) live in `docs/SRS.md`; reference them in tests and results.
