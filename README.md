@@ -152,6 +152,15 @@ It prints an address like `http://192.168.1.23:5000`; open it in the phone's bro
 must be on the same WiFi as the laptop (with the car: connect the phone to the car's WiFi too).
 The first time, Windows asks whether Python may use the network: **allow it**, or the phone can't connect.
 
+**Phone can't open the page?** University / office WiFi (e.g. the campus network) usually blocks
+devices from talking to each other ("client isolation"), so the phone can't reach the laptop even on
+the same network. Workarounds:
+- Turn on the **phone's hotspot**, connect the laptop to it, run `run_web.py` again and open the
+  first address it prints (e.g. `http://172.20.10.2:5000` on an iPhone hotspot).
+- Or turn on the **laptop's Mobile Hotspot** (Windows Settings > Network > Mobile hotspot), connect
+  the phone to it and open `http://192.168.137.1:5000`.
+- With the car this problem does not exist: both the laptop and the phone join the car's own WiFi.
+
 One page: live view with the yellow middle line, **START / STOP**, speed limit (Slow / Normal / Fast),
 Wheel / Speed / time, laps (simulator), and a "new start position" button (simulator).
 Every START..STOP is recorded to `recordings/` (original + overlay video, `commands.csv`, `summary.json`).
