@@ -78,8 +78,17 @@ This file is the shared memory between both machines – keep it current, keep i
 - At the start of a session: `git pull`, then read **Status & decisions** below.
 - When a decision is made or a stage is finished, update **Status & decisions** in the same commit.
 - Put durable project knowledge here, not in per-machine Claude memory.
-- Small commits on short-lived branches (or main for tiny changes); pull/rebase before pushing.
-  Avoid both teammates editing the same file at the same time.
+- Avoid both teammates editing the same file at the same time.
+
+### Git workflow: branch + Pull Request (no direct pushes to `main`)
+1. `git checkout main && git pull`, then create a branch per task/stage:
+   `stageN-<topic>` (e.g. `stage1-docs`, `stage2-vision-overlay`) or `fix/<topic>`, `docs/<topic>`.
+2. Small, focused commits on that branch; push it (`git push -u origin <branch>`).
+3. Open a PR into `main` with a short description: what changed, how it was tested.
+4. The **other teammate reviews and approves** before merging (code review is part of the course).
+5. After merge: delete the branch, `git checkout main && git pull`.
+- Update **Status & decisions** in the same PR that completes a stage or makes a decision.
+- Before opening a PR: `python -m pytest` passes; no videos or large files in the diff.
 
 ## Status & decisions
 - [x] Stage 0 – repo skeleton, `.gitignore`, `requirements.txt`, smoke test.
