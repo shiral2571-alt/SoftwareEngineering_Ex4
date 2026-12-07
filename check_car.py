@@ -1,0 +1,256 @@
+"""Check the connection to the real car, step by step. Run this first when you get the car.
+
+1. Turn on the car and connect the laptop to the car's WiFi network (e.g. "FPV-XXXX").
+2. python check_car.py
+
+Default check (the car does NOT move): network, video (resolution, frame rate, gaps), a snapshot,
+whether the lane detector finds the line in the camera image, and sending "stop" commands.
+
+Extra tests:
+    python check_car.py --view            live camera + detection overlay (the car does NOT move)
+    python check_car.py --steer-test      lift the car! wheels turn left, straight, right (no throttle)
+    python check_car.py --drive-test 30   short push forward at Speed 30 % for 0.5 s (asks first)
+    python check_car.py --latency         point the camera at the laptop screen: measures video delay
+    python check_car.py --video data/4.mp4   try the whole check without a car (video from a file)
+
+Settings (IP, ports, byte ranges) are in config.toml under [car]; see src/config.py (CarConfig).
+"""
+
+from __future__ import annotations
+
+import argparse
+import socket
+import statistics
+import time
+from collections import Counter
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from src.car.link import CarLink
+from src.car.protocol import percent_to_bytes
+from src.car.video import LatestFrameSource
+from src.config import load_config
+from src.core.pipeline import Pipeline
+from src.core.recorder import new_run_dir
+
+OK, WARN, FAIL = "[ OK ]", "[WARN]", "[FAIL]"
+
+
+def say(status: str, msg: str) -> None:
+    print(f"{status} {msg}")
+
+
+def check_network(cfg) -> bool:
+    print("\n--- 1. Network ---")
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect((cfg.ip, cfg.control_port))  # no packet is sent; just asks the OS for the route
+        local = s.getsockname()[0]
+        s.close()
+    except OSError as e:
+        say(FAIL, f"No route to the car at {cfg.ip}: {e}")
+        print("       Is the laptop connected to the car's WiFi network?")
+        return False
+    same_net = local.rsplit(".", 1)[0] == cfg.ip.rsplit(".", 1)[0]
+    if same_net:
+        say(OK, f"Laptop {local} is on the car's network ({cfg.ip}).")
+    else:
+        say(WARN, f"Laptop address {local} is not on the car's network ({cfg.ip}).")
+        print("       Connect to the car's WiFi, or set [car] ip in config.toml if your car uses another address.")
+    return same_net
+
+
+def check_video(url: str, transport: str, seconds: float, out_dir: Path, full_cfg):
+    print("\n--- 2. Video ---")
+    t0 = time.perf_counter()
+    try:
+        src = LatestFrameSource(url, open_timeout=5, transport=transport)
+    except ConnectionError:
+        say(FAIL, f"Cannot open the video stream {url}")
+        print("       Try the same URL in VLC (Media > Open Network Stream). If VLC fails too,")
+        print("       the problem is the network/URL, not Python. Also try [car] rtsp_transport = \"tcp\".")
+        return None
+    say(OK, f"Stream opened in {time.perf_counter() - t0:.1f} s: {src.size[0]}x{src.size[1]}")
+    pipe = Pipeline(full_cfg)
+    modes, gaps, last_t, snap = Counter(), [], None, None
+    t_end = time.perf_counter() + seconds
+    while time.perf_counter() < t_end:
+        f = src.read(timeout=1.0)
+        if f is None:
+            break
+        if last_t is not None:
+            gaps.append(f.time - last_t)
+        last_t = f.time
+        res = pipe.step(f.image, 1 / 25)
+        modes[res.lane.mode] += 1
+        snap = (f.image, res.overlay)
+    if snap is None:
+        say(FAIL, "No frames received.")
+        src.close()
+        return None
+    cv2.imwrite(str(out_dir / "snapshot.jpg"), snap[0])
+    cv2.imwrite(str(out_dir / "snapshot_overlay.jpg"), snap[1])
+    fps = src.fps
+    say(OK if fps >= 15 else WARN, f"Receiving {fps:.1f} frames/s (camera reports {src.reported_fps:.0f}).")
+    if gaps:
+        worst = max(gaps)
+        say(OK if worst < 0.3 else WARN, f"Largest gap between frames: {worst * 1000:.0f} ms"
+            + ("" if worst < 0.3 else "  (WiFi hiccups: stay close to the car, avoid crowded channels)"))
+    n = max(1, sum(modes.values()))
+    found = 100 * (n - modes["lost"]) / n
+    say(OK if found > 50 else WARN, f"Lane detector found a line in {found:.0f} % of {n} frames "
+        f"(put the car on the track for this to be meaningful).")
+    print(f"       Snapshot saved: {out_dir / 'snapshot.jpg'} and snapshot_overlay.jpg")
+    print("       Compare with data/4.mp4: the horizon should be near the middle of the image.")
+    return src
+
+
+def check_commands(cfg) -> None:
+    print("\n--- 3. Commands (stop only, the car does not move) ---")
+    with CarLink(cfg) as link:
+        time.sleep(1.0)
+        sent, err = link.packets_sent, link.last_error
+    if err:
+        say(FAIL, f"Sending failed: {err}")
+    else:
+        say(OK, f"Sent {sent} stop packets to {cfg.ip}:{cfg.control_port} in 1 s "
+            f"(UDP gives no reply, so this only shows the laptop can send).")
+
+
+def steer_test(cfg) -> None:
+    print("\n--- Steering test: LIFT THE CAR so the wheels are in the air ---")
+    input("       Press Enter when ready...")
+    with CarLink(cfg) as link:
+        link.arm()
+        for wheel, label, secs in [(0, "LEFT", 1.5), (50, "STRAIGHT", 1.0), (100, "RIGHT", 1.5), (50, "STRAIGHT", 1.0)]:
+            b = percent_to_bytes(wheel, 0, cfg)[0]
+            print(f"       Wheel {wheel:3d} %  (byte 0x{b:02X})  -> the front wheels should point {label}")
+            t_end = time.perf_counter() + secs
+            while time.perf_counter() < t_end:
+                link.set(wheel, 0)
+                time.sleep(0.04)
+    ans = input("       Did they turn LEFT first, then RIGHT? [y/n] ").strip().lower()
+    if ans.startswith("y"):
+        say(OK, "Steering direction is correct.")
+    else:
+        say(WARN, "Swap steer_left and steer_right under [car] in config.toml, then run the test again.")
+
+
+def drive_test(cfg, speed: float) -> None:
+    print(f"\n--- Drive test: Speed {speed:.0f} % for 0.5 s ---")
+    print("       Put the car on the floor with at least 1 m of free space in front.")
+    if input("       Type 'yes' to drive: ").strip().lower() != "yes":
+        print("       Skipped.")
+        return
+    with CarLink(cfg) as link:
+        link.arm()
+        t_end = time.perf_counter() + 0.5
+        while time.perf_counter() < t_end:
+            link.set(50, speed)
+            time.sleep(0.04)
+        link.disarm()
+    b = percent_to_bytes(50, speed, cfg)[1]
+    print(f"       Sent throttle byte 0x{b:02X}.")
+    print("       Did not move?  Raise [car] throttle_min.  Went backward?  Tell the team: the throttle")
+    print("       direction is reversed on this car (throttle_min/throttle_full must be below throttle_stop).")
+
+
+def latency_test(src: LatestFrameSource, flips: int = 8) -> None:
+    """Flash the laptop screen black/white; the car's camera watches it; time until the video changes."""
+    print("\n--- Latency test: point the car's camera at this laptop's screen (close, filling the view) ---")
+    input("       Press Enter to start (a black/white window will flash)...")
+    win = "LATENCY TEST - point the camera here"
+    cv2.namedWindow(win, cv2.WINDOW_NORMAL)
+    cv2.setWindowProperty(win, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+    black, white = np.zeros((400, 600, 3), np.uint8), np.full((400, 600, 3), 255, np.uint8)
+    delays = []
+    t0_src = src._t0
+    for k in range(flips + 1):
+        is_white = k % 2 == 1
+        cv2.imshow(win, white if is_white else black)
+        cv2.waitKey(1)
+        flip_t = time.perf_counter()
+        base = None
+        t_end = flip_t + 1.2
+        while time.perf_counter() < t_end:
+            cv2.waitKey(1)
+            f = src.read(timeout=0.1)
+            if f is None:
+                continue
+            h, w = f.image.shape[:2]
+            v = float(f.image[h // 4: 3 * h // 4, w // 4: 3 * w // 4].mean())
+            if base is None:
+                base = v
+                continue
+            if k > 0 and abs(v - base) > 40:  # the screen change is visible in the video
+                delays.append(t0_src + f.time - flip_t)
+                break
+        time.sleep(max(0.0, t_end - time.perf_counter()))
+    cv2.destroyWindow(win)
+    if len(delays) >= 3:
+        say(OK, f"Video delay: median {statistics.median(delays) * 1000:.0f} ms "
+            f"(min {min(delays) * 1000:.0f}, max {max(delays) * 1000:.0f}, {len(delays)} flashes).")
+        print("       Includes the screen refresh (~15 ms). Put this into the simulator as [sim] latency_frames.")
+    else:
+        say(FAIL, "The camera did not see the screen flashes. Point it closer at the screen and retry.")
+
+
+def live_view(src: LatestFrameSource, full_cfg) -> None:
+    print("\n--- Live view (the car does NOT move). Q to quit, P to save a picture ---")
+    pipe = Pipeline(full_cfg)
+    while True:
+        f = src.read(timeout=1.0)
+        if f is None:
+            print("       Video stopped.")
+            break
+        res = pipe.step(f.image, 1 / 25, fps=src.fps, extra="CHECK - car does not move", show_lines=True)
+        cv2.imshow("check_car - live view (Q to quit)", res.overlay)
+        key = cv2.waitKey(1) & 0xFF
+        if key in (ord("q"), 27):
+            break
+        if key == ord("p"):
+            name = f"picture_{int(time.time())}.jpg"
+            cv2.imwrite(name, f.image)
+            print(f"       Saved {name}")
+    cv2.destroyAllWindows()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", help="config TOML file (default: config.toml)")
+    ap.add_argument("--video", help="use this video file / URL instead of the car's camera (testing)")
+    ap.add_argument("--seconds", type=float, default=3.0, help="how long to measure the video")
+    ap.add_argument("--view", action="store_true")
+    ap.add_argument("--steer-test", action="store_true")
+    ap.add_argument("--drive-test", type=float, metavar="SPEED")
+    ap.add_argument("--latency", action="store_true")
+    args = ap.parse_args()
+    full = load_config(args.config)
+    cfg = full.car
+    if args.video:  # no car: keep commands on this computer
+        cfg.ip, cfg.control_port = "127.0.0.1", 23458
+    out_dir = new_run_dir("recordings", "check")
+
+    if not args.video:
+        check_network(cfg)
+    src = check_video(args.video or cfg.video_url, cfg.rtsp_transport, args.seconds, out_dir, full)
+    check_commands(cfg)
+    try:
+        if args.steer_test:
+            steer_test(cfg)
+        if args.drive_test is not None:
+            drive_test(cfg, args.drive_test)
+        if src and args.latency:
+            latency_test(src)
+        if src and args.view:
+            live_view(src, full)
+    finally:
+        if src:
+            src.close()
+    print("\nDone.")
+
+
+if __name__ == "__main__":
+    main()

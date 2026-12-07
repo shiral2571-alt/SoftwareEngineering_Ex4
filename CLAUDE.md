@@ -50,11 +50,13 @@ src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.
 src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
 src/config.py  all parameters + defaults; config.toml (repo root) overrides them
 run_video.py   stage 2 entry point: run the pipeline on recorded videos
+check_car.py   real car: connection check (network, video, snapshot, steer/drive/latency tests)
+run_car.py     real car: autonomous driving, starts stopped (Space), records everything
 run_sim.py     stage 4 entry point: drive in the simulator (--runs N = benchmark on random tracks,
                --manual / M key = keyboard driving via src/control/manual.py; testing only, never in a race)
 src/control/ offset -> wheel/speed controller
 src/sim/     simulator adapter
-src/car/     real RC car adapter
+src/car/     real car: protocol.py (percent -> UDP bytes), video.py (newest-frame RTSP), link.py (heartbeat, arm, watchdog)
 src/webapp/  smartphone web UI
 tests/
 recordings/  race outputs (videos + CSV) – large files not committed
@@ -109,7 +111,8 @@ This file is the shared memory between both machines – keep it current, keep i
   latency, laps/off-track scoring, random tracks. Controller passes 20/20 random board tracks at default speed.
 - [ ] Stage 5 – benchmark / tuning ("training") + testing strategy.
 - [ ] Stage 6 – smartphone web app (Start / Stop / Record, live overlay view).
-- [ ] Stage 7 – real car adapter, races, recorded demo, conclusions.
+- [~] Stage 7 – car adapter + check_car.py + run_car.py done (tested with a fake car / video files only).
+  Still: calibrate on the real car (steer/throttle bytes, latency), races, recorded demo, conclusions.
 
 Decisions so far:
 - Python >= 3.11 (uses tomllib). Tests use synthetic frames (tests/synthetic.py), not the videos.
