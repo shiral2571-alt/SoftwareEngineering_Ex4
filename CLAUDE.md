@@ -46,7 +46,10 @@ camera frame → detect lane center → compute steering (wheel) + speed → sen
 ## Layout (created; adjust as decisions are made)
 ```
 docs/        SRS, simulator review, testing strategy, results
-src/vision/  lane & middle-line detection, overlay drawing
+src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.py)
+src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
+src/config.py  all parameters + defaults; config.toml (repo root) overrides them
+run_video.py   stage 2 entry point: run the pipeline on recorded videos
 src/control/ offset -> wheel/speed controller
 src/sim/     simulator adapter
 src/car/     real RC car adapter
@@ -67,6 +70,7 @@ data/        FPV input videos – not committed (use .gitignore / Git LFS)
 ```
 pip install -r requirements.txt
 python -m pytest          # run from the repo root
+python run_video.py data/4.mp4   # live overlay; --no-show for batch, --lines for debug
 ```
 - Input videos: download from the course Drive folder into `data/` (git-ignored, see `data/README.md`).
 - Real car defaults (from the course starter repo naomital/my-car-control): video
@@ -84,7 +88,8 @@ This file is the shared memory between both machines – keep it current, keep i
 ## Status & decisions
 - [x] Stage 0 – repo skeleton, `.gitignore`, `requirements.txt`, smoke test.
 - [x] Stage 1 – README (problem & scope), `docs/SRS.md`, `docs/simulator_review.md`.
-- [ ] Stage 2 – lane center + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output.
+- [x] Stage 2 – middle line + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output
+  (`run_video.py`; numbers and known weaknesses in `docs/results.md`; mat detection is weaker than board).
 - [ ] Stage 3 – controller (P/PD on lane offset, speed depends on steering).
 - [ ] Stage 4 – simulator close to the real FPV video; controller drives laps in it.
 - [ ] Stage 5 – benchmark / tuning ("training") + testing strategy.
@@ -92,6 +97,10 @@ This file is the shared memory between both machines – keep it current, keep i
 - [ ] Stage 7 – real car adapter, races, recorded demo, conclusions.
 
 Decisions so far:
+- Python >= 3.11 (uses tomllib). Tests use synthetic frames (tests/synthetic.py), not the videos.
+- Vision: morphological black-hat/top-hat finds thin lines of either color; dashes are chained
+  from the car outward; fallback = midpoint of solid edges; then hold; then lost.
+- Control (simple for now): pure pursuit to a target point on the line; speed drops with wheel offset.
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.

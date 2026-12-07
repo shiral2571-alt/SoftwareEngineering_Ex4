@@ -1,0 +1,13 @@
+# Tunable parameters (SRS FR-14). Anything not set here uses the default in src/config.py,
+# where every parameter is explained. Unknown keys are an error, so typos are caught.
+
+[vision]
+track = "auto"        # "auto" | "board" (black lines on white) | "mat" (white lines on dark)
+roi_top = 0.55        # search for lines only below this fraction of the image height
+camera_x = 0.5        # horizontal camera position in the image (0.5 = center)
+
+[control]
+max_speed = 60.0      # % - top speed on straights
+min_speed = 30.0      # % - speed in the sharpest turns
+lookahead = 0.3       # how far ahead the target point is (fraction of image height)
+steer_gain = 1.0      # wheel % per degree of target angle
