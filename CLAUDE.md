@@ -101,6 +101,9 @@ This file is the shared memory between both machines – keep it current, keep i
 5. After merge: delete the branch, `git checkout main && git pull`.
 - Update **Status & decisions** in the same PR that completes a stage or makes a decision.
 - Before opening a PR: `python -m pytest` passes; no videos or large files in the diff.
+- GitHub Actions runs pytest on every PR (`.github/workflows/tests.yml`). Test levels, safety tests
+  and the requirement-to-test map are in `docs/testing_strategy.md`; keep it updated with new tests.
+- Tests must not need the car, the sample videos or the internet (use `tests/synthetic.py`, fake UDP car).
 
 ## Status & decisions
 - [x] Stage 0 – repo skeleton, `.gitignore`, `requirements.txt`, smoke test.
