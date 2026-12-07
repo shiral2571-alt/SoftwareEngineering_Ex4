@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import socket
 import statistics
+import sys
 import time
 from collections import Counter
 from pathlib import Path
@@ -36,6 +37,24 @@ from src.core.pipeline import Pipeline
 from src.core.recorder import new_run_dir
 
 OK, WARN, FAIL = "[ OK ]", "[WARN]", "[FAIL]"
+
+
+class Tee:
+    """Print to the screen and to a log file at the same time (the log survives Ctrl+C)."""
+
+    def __init__(self, path: Path):
+        self.screen = sys.stdout
+        self.file = open(path, "a", encoding="utf-8")
+
+    def write(self, text: str) -> int:
+        self.screen.write(text)
+        self.file.write(text)
+        self.file.flush()
+        return len(text)
+
+    def flush(self) -> None:
+        self.screen.flush()
+        self.file.flush()
 
 
 def say(status: str, msg: str) -> None:
@@ -197,7 +216,7 @@ def latency_test(src: LatestFrameSource, flips: int = 8) -> None:
         say(FAIL, "The camera did not see the screen flashes. Point it closer at the screen and retry.")
 
 
-def live_view(src: LatestFrameSource, full_cfg) -> None:
+def live_view(src: LatestFrameSource, full_cfg, out_dir: Path) -> None:
     print("\n--- Live view (the car does NOT move). Q to quit, P to save a picture ---")
     pipe = Pipeline(full_cfg)
     while True:
@@ -211,8 +230,8 @@ def live_view(src: LatestFrameSource, full_cfg) -> None:
         if key in (ord("q"), 27):
             break
         if key == ord("p"):
-            name = f"picture_{int(time.time())}.jpg"
-            cv2.imwrite(name, f.image)
+            name = out_dir / f"picture_{int(time.time() * 10)}.jpg"
+            cv2.imwrite(str(name), f.image)
             print(f"       Saved {name}")
     cv2.destroyAllWindows()
 
@@ -232,6 +251,8 @@ def main() -> None:
     if args.video:  # no car: keep commands on this computer
         cfg.ip, cfg.control_port = "127.0.0.1", 23458
     out_dir = new_run_dir("recordings", "check")
+    sys.stdout = Tee(out_dir / "check_log.txt")
+    print(f"Log and pictures: {out_dir}")
 
     if not args.video:
         check_network(cfg)
@@ -245,7 +266,7 @@ def main() -> None:
         if src and args.latency:
             latency_test(src)
         if src and args.view:
-            live_view(src, full)
+            live_view(src, full, out_dir)
     finally:
         if src:
             src.close()
