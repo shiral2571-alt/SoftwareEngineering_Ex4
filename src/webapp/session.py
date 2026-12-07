@@ -62,6 +62,11 @@ class SimBackend:
     def restart(self) -> None:
         self.sim.reset()
 
+    def start_run(self) -> None:
+        """Laps and lap times count from Start, not from when the simulator was opened."""
+        from src.sim.simulator import SimStats
+        self.sim.stats = SimStats()
+
     def info(self) -> dict:
         st = self.sim.stats
         return {"track": self.track_name, "laps": st.laps, "lap_times": [round(t, 1) for t in st.lap_times],
@@ -178,6 +183,8 @@ class DriveSession:
             if self._armed:
                 return
             self.pipe.reset()
+            if hasattr(self.backend, "start_run"):
+                self.backend.start_run()
             self._armed = True
             self.status.driving = True
             self.status.driving_time = 0.0
