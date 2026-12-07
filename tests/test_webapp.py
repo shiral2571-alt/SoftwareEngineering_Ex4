@@ -119,3 +119,12 @@ def test_error_in_the_loop_stops_the_car_and_is_shown(web):
     assert wait_for(lambda: "ERROR" in client.get("/status").get_json()["note"])
     s = client.get("/status").get_json()
     assert s["driving"] is False
+
+
+def test_lap_count_starts_at_start(web):
+    session, client = web
+    time.sleep(0.5)  # standing still before Start
+    session.backend.sim.stats.time = 99.0  # pretend the simulator has been open a long time
+    client.post("/api/start")
+    assert session.backend.sim.stats.time < 1.0
+    assert session.backend.sim.stats.laps == 0
