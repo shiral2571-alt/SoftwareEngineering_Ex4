@@ -63,6 +63,8 @@ data/        FPV input videos – not committed (use .gitignore / Git LFS)
 - Language: Python (OpenCV for vision) unless the team decides otherwise – update this file if so.
 - Never commit large videos (GitHub rejects files >100MB); keep them out of git.
 - CSV output columns exactly: `time,frame,wheel,speed`, one row per original video frame.
+- Recordings: overlay video + CSV always; the raw/original video is saved **only for live sources**
+  (car, simulator). A recorded input video is never copied (it already exists in `data/`).
 - The team works from **more than one computer**: pull before starting, commit small, push often.
 - Team communication is in Hebrew; code, comments and docs in English.
 
@@ -113,10 +115,11 @@ Decisions so far:
 - Requirement IDs (FR-x / NFR-x) live in `docs/SRS.md`; reference them in tests and results.
 
 Sample videos (course Drive, in `data/`, not committed). **Two track kinds; the race may use either:**
-- Printed road mat: `2026110811*.mp4`, 1920x1080 @ 25 fps. Dark asphalt, **white** dashed center +
+- Printed road mat: `9.mp4`–`11.mp4`, 1920x1080 @ 25 fps. Dark asphalt, **white** dashed center +
   solid white edges; red/white curbs, green grass, yellow paint are decorations, not lane lines.
 - Hand-drawn board: `4.mp4`–`8.mp4`, 848x478 @ 25 fps. White board on grey floor, **black marker**
   dashed center + solid edges; board edge vs floor is a distractor.
 - `demo1.mp4`, `demo2.mp4`: third-person phone videos of autonomous runs (reference, not FPV input).
+- `4`–`11` are all real FPV recordings from the car on the track (the benchmark videos).
 - Camera is very low; horizon near mid-image. Resolutions differ, so never hard-code pixel sizes.
 - Lane detection must not assume a line color (white-on-dark vs black-on-white): SRS FR-8a/8b.

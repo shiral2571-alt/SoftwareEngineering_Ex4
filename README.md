@@ -27,7 +27,7 @@ use either (there are not enough printed mats for every group):
 | Surface | dark blue/grey "asphalt" | white board / paper on a grey floor |
 | Lane lines | **white**: dashed center, solid edges | **black marker**: dashed center, solid edges |
 | Distractors | red/white curbs, green "grass", yellow paint, crossings | edge of the board vs. the floor, board curling, uneven hand-drawn lines |
-| Sample FPV videos | 3 videos, 1920×1080 @ 25 fps, 28–36 s | `4.mp4`–`8.mp4`, 848×478 @ 25 fps, 24–60 s |
+| Sample FPV videos | `9.mp4`–`11.mp4`, 1920×1080 @ 25 fps, 28–36 s | `4.mp4`–`8.mp4`, 848×478 @ 25 fps, 24–60 s |
 
 Common to both:
 - the camera sits a few cm above the floor with a wide lens, so the horizon is at about the middle
@@ -48,7 +48,7 @@ either a dark or a light surface.
    (video / sim /     (lane center,     (wheel %,       (UDP packet /
     RTSP stream)       heading)          speed %)        sim / log only)
         ▲                                                     │
-        └──────────────── recorder: original video, overlay video, CSV ◄─┘
+        └──────────────── recorder: overlay video, CSV (+ raw video when live) ◄─┘
 ```
 
 The **vision** and **control** parts never know where frames come from or where commands go.
@@ -120,8 +120,9 @@ python run_video.py "data/*.mp4" --no-show  # process all videos as fast as poss
 ```
 
 Keys: `Q` quit, `Space` pause, `L` toggle line pixels. Every run is saved to
-`recordings/<date-time>_<video>/`: `original.mp4`, `overlay.mp4`, `commands.csv`
-(`time,frame,wheel,speed`, one row per frame) and `summary.json` (detection rate, ms per frame).
+`recordings/<date-time>_<video>/`: `overlay.mp4`, `commands.csv`
+(`time,frame,wheel,speed`, one row per frame) and `summary.json` (detection rate, ms per frame,
+path of the input video). The input video is not copied: it is already in `data/`.
 Parameters are in `config.toml`.
 
 ## Credits

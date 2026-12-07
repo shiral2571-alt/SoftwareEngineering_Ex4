@@ -1,7 +1,7 @@
 """Run the full pipeline on a recorded FPV video (car gate 1).
 
 Shows the middle line (yellow) and the Wheel / Speed commands live, and records
-original video + overlay video + commands.csv to recordings/.
+overlay video + commands.csv to recordings/ (the input video itself is not copied).
 
 Examples:
     python run_video.py data/4.mp4
@@ -34,7 +34,7 @@ def run(video: Path, args, cfg) -> dict:
     src = VideoFileSource(video)
     pipe = Pipeline(cfg)
     out_dir = new_run_dir(args.out, video.stem) if not args.no_record else None
-    rec = Recorder(out_dir, src.fps, src.size, original_file=video) if out_dir else None
+    rec = Recorder(out_dir, src.fps, src.size, save_original=False) if out_dir else None
     modes, times = Counter(), []
     show_lines, fps_est = args.lines, None
     dt = 1.0 / src.fps
@@ -73,6 +73,7 @@ def run(video: Path, args, cfg) -> dict:
     n = sum(modes.values())
     summary = {
         "video": video.name,
+        "source": str(video.resolve()),
         "frames": n,
         "video_fps": round(src.fps, 2),
         "detected_dashed_pct": round(100 * modes["dashed"] / max(1, n), 1),

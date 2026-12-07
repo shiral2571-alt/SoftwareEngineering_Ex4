@@ -21,9 +21,9 @@ def test_writes_csv_and_videos(tmp_path):
     assert (tmp_path / "original.mp4").stat().st_size > 0
 
 
-def test_copies_original_file(tmp_path):
-    src = tmp_path / "in.mp4"
-    src.write_bytes(b"fake video")
-    with Recorder(tmp_path / "out", fps=25, size=(64, 48), original_file=src):
-        pass
-    assert (tmp_path / "out" / "original.mp4").read_bytes() == b"fake video"
+def test_no_original_copy_for_recorded_video(tmp_path):
+    frame = np.zeros((48, 64, 3), np.uint8)
+    with Recorder(tmp_path, fps=25, size=(64, 48), save_original=False) as rec:
+        rec.write(0, 0.0, frame, frame, 50.0, 0.0)
+    assert not (tmp_path / "original.mp4").exists()
+    assert (tmp_path / "overlay.mp4").exists()

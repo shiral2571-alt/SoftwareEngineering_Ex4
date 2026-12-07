@@ -129,7 +129,7 @@ frame-source and command-sink interfaces.
 |---|---|
 | FR-15 | The system shall draw the estimated middle line in **yellow** on the frame. |
 | FR-16 | The overlay shall show the current Wheel and Speed values in percent (e.g. "Wheel 55 %", "Speed 40 %"), and the lap timer when running a race. |
-| FR-17 | For every run the system shall save: the original video, the overlay video, and a CSV file. |
+| FR-17 | For every run the system shall save the overlay video and a CSV file. For a live source (car, simulator) it shall also save the original video; for a recorded input video it shall only reference the existing file (no duplicate copy). |
 | FR-18 | The CSV shall have exactly the columns `time,frame,wheel,speed`, one row per **original** video frame, at the original frame rate. |
 | FR-19 | Recordings shall be stored under `recordings/<date-time>_<source>/` with consistent file names. |
 
@@ -208,7 +208,7 @@ frame-source and command-sink interfaces.
   Speed 0–100 % → throttle byte `0x80` (stop) up to a configured maximum.
 
 ### 5.2 Recording files
-- `original.mp4`, `overlay.mp4`, `commands.csv` per run.
+- `overlay.mp4`, `commands.csv`, `summary.json` per run, plus `original.mp4` for live sources.
 - `commands.csv` example:
   ```
   time,frame,wheel,speed
