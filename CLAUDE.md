@@ -43,7 +43,7 @@ camera frame → detect lane center → compute steering (wheel) + speed → sen
   offset) before ML. Speed should depend on steering (slow in turns, fast on straights).
 - Real-time matters: measure per-frame latency/FPS; don't add heavy processing without need.
 
-## Suggested layout (adjust as decisions are made)
+## Layout (created; adjust as decisions are made)
 ```
 docs/        SRS, simulator review, testing strategy, results
 src/vision/  lane & middle-line detection, overlay drawing
@@ -62,3 +62,36 @@ data/        FPV input videos – not committed (use .gitignore / Git LFS)
 - CSV output columns exactly: `time,frame,wheel,speed`, one row per original video frame.
 - The team works from **more than one computer**: pull before starting, commit small, push often.
 - Team communication is in Hebrew; code, comments and docs in English.
+
+## Setup & commands
+```
+pip install -r requirements.txt
+python -m pytest          # run from the repo root
+```
+- Input videos: download from the course Drive folder into `data/` (git-ignored, see `data/README.md`).
+- Real car defaults (from the course starter repo naomital/my-car-control): video
+  `rtsp://172.16.11.1/live/ch00_1`, control = 16-byte UDP packet to `172.16.11.1:23458`
+  (byte 9 steering, byte 10 throttle, 0x80 = center/stop; byte 14 = XOR of bytes 9,10,11).
+
+## Team sync (two teammates, each with their own Claude Code)
+This file is the shared memory between both machines – keep it current, keep it short.
+- At the start of a session: `git pull`, then read **Status & decisions** below.
+- When a decision is made or a stage is finished, update **Status & decisions** in the same commit.
+- Put durable project knowledge here, not in per-machine Claude memory.
+- Small commits on short-lived branches (or main for tiny changes); pull/rebase before pushing.
+  Avoid both teammates editing the same file at the same time.
+
+## Status & decisions
+- [x] Stage 0 – repo skeleton, `.gitignore`, `requirements.txt`, smoke test.
+- [ ] Stage 1 – README (problem & scope), SRS, simulator review (`docs/`).
+- [ ] Stage 2 – lane center + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output.
+- [ ] Stage 3 – controller (P/PD on lane offset, speed depends on steering).
+- [ ] Stage 4 – simulator close to the real FPV video; controller drives laps in it.
+- [ ] Stage 5 – benchmark / tuning ("training") + testing strategy.
+- [ ] Stage 6 – smartphone web app (Start / Stop / Record, live overlay view).
+- [ ] Stage 7 – real car adapter, races, recorded demo, conclusions.
+
+Decisions so far:
+- Python + OpenCV + Flask; pytest for tests.
+- Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
+  adapters convert to raw car bytes.

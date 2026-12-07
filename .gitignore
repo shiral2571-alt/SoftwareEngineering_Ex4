@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Large media - never commit (GitHub rejects files >100MB)
+data/*
+!data/README.md
+recordings/*
+!recordings/.gitkeep
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code local settings (per-machine)
+.claude/settings.local.json
