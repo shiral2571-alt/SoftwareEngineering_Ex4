@@ -4,7 +4,7 @@ Software Engineering course, Ex4. A small RC car with a WiFi camera on its roof 
 around a track: **no human in the loop**. Our computer watches the camera feed, finds the lane,
 and sends steering and speed commands in real time.
 
-> Status: Stage 1 (problem, scope, SRS, simulator review). See [CLAUDE.md](CLAUDE.md#status--decisions)
+> Status: Stage 4 (simulator: the controller drives laps in a simulated FPV world). See [CLAUDE.md](CLAUDE.md#status--decisions)
 > for the live progress checklist.
 
 ## The problem
@@ -27,7 +27,7 @@ use either (there are not enough printed mats for every group):
 | Surface | dark blue/grey "asphalt" | white board / paper on a grey floor |
 | Lane lines | **white**: dashed center, solid edges | **black marker**: dashed center, solid edges |
 | Distractors | red/white curbs, green "grass", yellow paint, crossings | edge of the board vs. the floor, board curling, uneven hand-drawn lines |
-| Sample FPV videos | 3 videos, 1920×1080 @ 25 fps, 28–36 s | `4.mp4`–`8.mp4`, 848×478 @ 25 fps, 24–60 s |
+| Sample FPV videos | `9.mp4`–`11.mp4`, 1920×1080 @ 25 fps, 28–36 s | `4.mp4`–`8.mp4`, 848×478 @ 25 fps, 24–60 s |
 
 Common to both:
 - the camera sits a few cm above the floor with a wide lens, so the horizon is at about the middle
@@ -48,7 +48,7 @@ either a dark or a light surface.
    (video / sim /     (lane center,     (wheel %,       (UDP packet /
     RTSP stream)       heading)          speed %)        sim / log only)
         ▲                                                     │
-        └──────────────── recorder: original video, overlay video, CSV ◄─┘
+        └──────────────── recorder: overlay video, CSV (+ raw video when live) ◄─┘
 ```
 
 The **vision** and **control** parts never know where frames come from or where commands go.
@@ -83,15 +83,19 @@ The same code runs on a recorded video, in the simulator, and on the real car; o
 | 1 | Problem definition and scope | this README |
 | 2 | Software Requirements Spec | [docs/SRS.md](docs/SRS.md) |
 | 3 | Technical review of related simulators | [docs/simulator_review.md](docs/simulator_review.md) |
-| 4–11 | Simulator, control loop, overlay, benchmark, testing strategy, races, demo, conclusions | coming in the next stages |
+| 6 | Overlay on real videos: middle line + Wheel + Speed, CSV + overlay video | `run_video.py`, results in [docs/results.md](docs/results.md) |
+| 4, 5 | Simulator + control loop driving laps in it | `run_sim.py`, `src/sim/`, results in [docs/results.md](docs/results.md) |
+| 7–11 | Benchmark, testing strategy, races, demo, conclusions | coming in the next stages |
 
 ## Repository layout
 
 ```
 docs/        SRS, simulator review, testing strategy, results
-src/vision/  lane & middle-line detection, overlay drawing
+src/vision/  middle-line detection, overlay drawing
+src/core/    frame sources, pipeline (one loop step), recorder (videos + CSV)
+src/config.py  all parameters with defaults; config.toml overrides them
 src/control/ lane position -> wheel/speed controller
-src/sim/     simulator
+src/sim/     simulator: tracks (track.py), car + FPV camera + scoring (simulator.py)
 src/car/     real RC car adapter (RTSP video, UDP commands)
 src/webapp/  smartphone web UI
 tests/       pytest tests
@@ -101,12 +105,40 @@ recordings/  race outputs: videos + CSV (not committed)
 
 ## Quick start
 
+Needs Python 3.11 or newer.
+
 ```bash
 pip install -r requirements.txt
 python -m pytest
 ```
 
-Download the course FPV videos into `data/` (see [data/README.md](data/README.md)).
+Download the course FPV videos into `data/` (see [data/README.md](data/README.md)), then:
+
+```bash
+python run_video.py data/4.mp4            # live view: yellow middle line + Wheel/Speed
+python run_video.py data/4.mp4 --lines    # also show a bird's-eye mini-map of the detected lines
+python run_video.py "data/*.mp4" --no-show  # process all videos as fast as possible
+```
+
+Simulator (same pipeline, simulated car):
+
+```bash
+python run_sim.py                           # 60 s race on the "course" track, live view + top map
+python run_sim.py --manual                  # drive it yourself with the keyboard (no time limit)
+python run_sim.py --track random:7 --style mat
+python run_sim.py --runs 20 --no-show       # benchmark: 20 random tracks, random start points
+```
+
+Keys (video): `Q` quit, `Space` pause, `L` toggle the mini-map.
+Keys (simulator): `M` switch AUTO / MANUAL, then `A`/`D` or ←/→ steer, `W`/`S` or ↑/↓ faster/slower,
+`Space` stop; `R` restart at a random place, `P` pause, `L` mini-map, `H` key legend, `Q` quit
+(the legend is shown on the map by default). In manual mode the
+yellow line and target still show what the algorithm sees. Manual driving is only for trying the
+simulator; races are always autonomous. Every run is saved to
+`recordings/<date-time>_<video>/`: `overlay.mp4`, `commands.csv`
+(`time,frame,wheel,speed`, one row per frame) and `summary.json` (detection rate, ms per frame,
+path of the input video). The input video is not copied: it is already in `data/`.
+Parameters are in `config.toml`.
 
 ## Credits
 

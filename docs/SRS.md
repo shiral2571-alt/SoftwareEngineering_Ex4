@@ -121,7 +121,7 @@ frame-source and command-sink interfaces.
 | FR-10a | The system shall need no knowledge of the track layout, start point or driving direction: the car is placed anywhere on the track facing along the road, the user presses Start, and it follows the dashed line ahead of it. |
 | FR-11 | The controller shall compute Wheel (0–100 %) from the middle line's offset from the image center and its heading. |
 | FR-12 | The controller shall compute Speed (0–100 %, forward only) so that the car is slower in sharp turns and faster on straights. |
-| FR-13 | When the lane is lost, the controller shall slow down; if it stays lost longer than a configurable time, it shall stop the car. |
+| FR-13 | When the line is lost, the controller shall search for it: drive slowly in a circle toward the side where the line was last seen, so the camera sweeps around. If the line is still lost after a configurable time, it shall stop the car. |
 | FR-14 | Controller gains, speed limits and detection thresholds shall be configurable in one config file, without code changes. |
 
 ### 3.4 Overlay and recording
@@ -129,7 +129,7 @@ frame-source and command-sink interfaces.
 |---|---|
 | FR-15 | The system shall draw the estimated middle line in **yellow** on the frame. |
 | FR-16 | The overlay shall show the current Wheel and Speed values in percent (e.g. "Wheel 55 %", "Speed 40 %"), and the lap timer when running a race. |
-| FR-17 | For every run the system shall save: the original video, the overlay video, and a CSV file. |
+| FR-17 | For every run the system shall save the overlay video and a CSV file. For a live source (car, simulator) it shall also save the original video; for a recorded input video it shall only reference the existing file (no duplicate copy). |
 | FR-18 | The CSV shall have exactly the columns `time,frame,wheel,speed`, one row per **original** video frame, at the original frame rate. |
 | FR-19 | Recordings shall be stored under `recordings/<date-time>_<source>/` with consistent file names. |
 
@@ -208,7 +208,7 @@ frame-source and command-sink interfaces.
   Speed 0–100 % → throttle byte `0x80` (stop) up to a configured maximum.
 
 ### 5.2 Recording files
-- `original.mp4`, `overlay.mp4`, `commands.csv` per run.
+- `overlay.mp4`, `commands.csv`, `summary.json` per run, plus `original.mp4` for live sources.
 - `commands.csv` example:
   ```
   time,frame,wheel,speed

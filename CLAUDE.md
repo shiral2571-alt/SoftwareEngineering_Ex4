@@ -46,7 +46,12 @@ camera frame → detect lane center → compute steering (wheel) + speed → sen
 ## Layout (created; adjust as decisions are made)
 ```
 docs/        SRS, simulator review, testing strategy, results
-src/vision/  lane & middle-line detection, overlay drawing
+src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.py)
+src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
+src/config.py  all parameters + defaults; config.toml (repo root) overrides them
+run_video.py   stage 2 entry point: run the pipeline on recorded videos
+run_sim.py     stage 4 entry point: drive in the simulator (--runs N = benchmark on random tracks,
+               --manual / M key = keyboard driving via src/control/manual.py; testing only, never in a race)
 src/control/ offset -> wheel/speed controller
 src/sim/     simulator adapter
 src/car/     real RC car adapter
@@ -60,6 +65,8 @@ data/        FPV input videos – not committed (use .gitignore / Git LFS)
 - Language: Python (OpenCV for vision) unless the team decides otherwise – update this file if so.
 - Never commit large videos (GitHub rejects files >100MB); keep them out of git.
 - CSV output columns exactly: `time,frame,wheel,speed`, one row per original video frame.
+- Recordings: overlay video + CSV always; the raw/original video is saved **only for live sources**
+  (car, simulator). A recorded input video is never copied (it already exists in `data/`).
 - The team works from **more than one computer**: pull before starting, commit small, push often.
 - Team communication is in Hebrew; code, comments and docs in English.
 
@@ -67,6 +74,8 @@ data/        FPV input videos – not committed (use .gitignore / Git LFS)
 ```
 pip install -r requirements.txt
 python -m pytest          # run from the repo root
+python run_video.py data/4.mp4   # live overlay; --no-show for batch, --lines for debug
+python run_sim.py                # simulator live view; --runs 20 --no-show = benchmark (slow: ~20 s per run)
 ```
 - Input videos: download from the course Drive folder into `data/` (git-ignored, see `data/README.md`).
 - Real car defaults (from the course starter repo naomital/my-car-control): video
@@ -93,14 +102,29 @@ This file is the shared memory between both machines – keep it current, keep i
 ## Status & decisions
 - [x] Stage 0 – repo skeleton, `.gitignore`, `requirements.txt`, smoke test.
 - [x] Stage 1 – README (problem & scope), `docs/SRS.md`, `docs/simulator_review.md`.
-- [ ] Stage 2 – lane center + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output.
+- [x] Stage 2 – middle line + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output
+  (`run_video.py`; numbers and known weaknesses in `docs/results.md`; mat detection is weaker than board).
 - [ ] Stage 3 – controller (P/PD on lane offset, speed depends on steering).
-- [ ] Stage 4 – simulator close to the real FPV video; controller drives laps in it.
+- [x] Stage 4 – simulator (`src/sim/`, `run_sim.py`): same camera model as the detector, bicycle-model car,
+  latency, laps/off-track scoring, random tracks. Controller passes 20/20 random board tracks at default speed.
 - [ ] Stage 5 – benchmark / tuning ("training") + testing strategy.
 - [ ] Stage 6 – smartphone web app (Start / Stop / Record, live overlay view).
 - [ ] Stage 7 – real car adapter, races, recorded demo, conclusions.
 
 Decisions so far:
+- Python >= 3.11 (uses tomllib). Tests use synthetic frames (tests/synthetic.py), not the videos.
+- Vision works in a **bird's-eye view** of the floor (pinhole model: horizon 0.5 H, focal 0.6 W,
+  measured on the sample videos). Floor units = camera heights (h). Board: road 3.0 h wide, dash period
+  1.4 h; mat: road 5.6 h, period 2.0 h. Black-hat/top-hat finds lines of either color; dash-size blobs are
+  chained; chains are scored by start near car / last line, length, solid lines half a road width to
+  the sides, not lying on a solid line. Fallback = nearest solid line shifted half a road width; then hold; then lost.
+- Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
+- Lost line (FR-13): search = slow circle toward the side the line was last seen (20 % speed, wheel 50±35 %),
+  stop after 8 s. Sim laps count in either direction (the car may come back the other way).
+- Control: pure pursuit from the rear axle to a point 4 h ahead on the middle line (wheelbase 1.5 h,
+  camera 1 h ahead of the axle, max wheel angle 30 deg - calibrate on the real car); speed drops in turns.
+- Simulator car defaults (to calibrate on the real car): 20 h/s at Speed 100 %, 2 frames (80 ms) latency.
+  Known limit: at Speed 90 % with 160 ms latency the controller fails - tune in stage 5.
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.
@@ -113,10 +137,11 @@ Decisions so far:
 - Requirement IDs (FR-x / NFR-x) live in `docs/SRS.md`; reference them in tests and results.
 
 Sample videos (course Drive, in `data/`, not committed). **Two track kinds; the race may use either:**
-- Printed road mat: `2026110811*.mp4`, 1920x1080 @ 25 fps. Dark asphalt, **white** dashed center +
+- Printed road mat: `9.mp4`–`11.mp4`, 1920x1080 @ 25 fps. Dark asphalt, **white** dashed center +
   solid white edges; red/white curbs, green grass, yellow paint are decorations, not lane lines.
 - Hand-drawn board: `4.mp4`–`8.mp4`, 848x478 @ 25 fps. White board on grey floor, **black marker**
   dashed center + solid edges; board edge vs floor is a distractor.
 - `demo1.mp4`, `demo2.mp4`: third-person phone videos of autonomous runs (reference, not FPV input).
+- `4`–`11` are all real FPV recordings from the car on the track (the benchmark videos).
 - Camera is very low; horizon near mid-image. Resolutions differ, so never hard-code pixel sizes.
 - Lane detection must not assume a line color (white-on-dark vs black-on-white): SRS FR-8a/8b.
