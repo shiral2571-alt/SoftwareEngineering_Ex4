@@ -27,7 +27,8 @@ See the [README](../README.md#scope) for in/out of scope.
 | Command sink | Anything that receives `(wheel, speed)`: the car (UDP), the simulator, or a log only |
 | Wheel | Steering command in percent: 0 % = full left, 50 % = straight, 100 % = full right (e.g. 55 % = slightly right) |
 | Speed | Forward throttle in percent: 0 % = stopped, 100 % = maximum allowed speed. No reverse |
-| Lane center / middle line | The path the car should follow, halfway between the lane's left and right boundaries |
+| Road / lane | The drivable area between the two **solid edge lines**. The car may use both lanes (both sides of the dashed line) |
+| Middle line | The **dashed center line**. It is the path the car follows |
 | Lap | One full round of the track, back to the start line |
 | Run | One autonomous session from Start to Stop |
 | Overlay | The frame with the middle line (yellow) and the Wheel/Speed values drawn on it |
@@ -107,17 +108,17 @@ frame-source and command-sink interfaces.
 ### 3.2 Lane detection
 | ID | Requirement |
 |---|---|
-| FR-7 | For each frame, the system shall estimate the lane center (middle line) in the lower part of the image (the road area). |
+| FR-7 | For each frame, the system shall detect the **dashed center line** in the lower part of the image (the road area) and estimate it as one continuous path across the gaps between dashes. This is the middle line the car follows. |
 | FR-8 | Lane detection shall ignore non-lane features as much as possible: mat decorations (curbs, grass, yellow paint), the edge of a drawn board against the floor, and the background above the horizon. |
 | FR-8a | Lane detection shall work on both track kinds (white-on-dark and black-on-white lines) without code changes, either by detecting the line polarity automatically or by a one-word config setting (`mat` / `board` / `auto`). |
 | FR-8b | Lane detection shall work at any input resolution (it processes a resized working copy of each frame). |
 | FR-9 | The detector shall output a confidence value, and report "lane lost" when no reliable lane is found. |
-| FR-10 | When only one lane boundary is visible, the detector shall estimate the center from that boundary and the expected lane width. |
+| FR-10 | When the dashed line is not reliably visible (gap, blur, sharp turn), the detector shall estimate it from the solid edge lines: midway between both edges, or from one edge and the expected road half-width. It may also use the previous frames' estimate. |
 
 ### 3.3 Control
 | ID | Requirement |
 |---|---|
-| FR-11 | The controller shall compute Wheel (0–100 %) from the lane center's offset and heading. |
+| FR-11 | The controller shall compute Wheel (0–100 %) from the middle line's offset from the image center and its heading. |
 | FR-12 | The controller shall compute Speed (0–100 %, forward only) so that the car is slower in sharp turns and faster on straights. |
 | FR-13 | When the lane is lost, the controller shall slow down; if it stays lost longer than a configurable time, it shall stop the car. |
 | FR-14 | Controller gains, speed limits and detection thresholds shall be configurable in one config file, without code changes. |
@@ -183,8 +184,8 @@ frame-source and command-sink interfaces.
 | ID | Metric | Target |
 |---|---|---|
 | NFR-9 | Laps completed in 1 minute on the course track, without leaving the lane | ≥ 1 (pass); maximize |
-| NFR-10 | Fraction of frames with the car inside the lane (simulator / race) | 100 % in a valid race |
-| NFR-11 | Mean absolute lane-center offset (normalized by lane width) | as low as possible; reported per run |
+| NFR-10 | Fraction of frames with the car between the two solid edge lines (simulator / race) | 100 % in a valid race |
+| NFR-11 | Mean absolute offset from the dashed middle line (normalized by road width) | as low as possible; reported per run |
 | NFR-12 | Detection rate on the real sample videos (frames with confident lane), reported separately for mat and drawn-board videos | ≥ 90 % on each |
 | NFR-13 | Processing FPS and latency | reported per run |
 
@@ -235,6 +236,7 @@ frame-source and command-sink interfaces.
 - Real RTSP resolution/frame rate and latency (A-1).
 - Exact steering range and throttle-to-speed relation of our car (A-2).
 - Race-day track: printed mat or hand-drawn board, and which layout? (C-5, A-4)
-- Must the car stay in **one lane** (between an edge line and the dashed center line), or anywhere
-  between the two edge lines? Which direction around the track?
+- ~~One lane or the whole road?~~ **Resolved:** the car may drive anywhere between the two solid
+  edge lines; the algorithm follows the dashed center line.
+- Which direction around the track (or both)?
 - How laps are counted during the race (by staff, or should we detect the start line?).

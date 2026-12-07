@@ -95,6 +95,9 @@ Decisions so far:
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.
+- **What to follow:** the car may drive anywhere between the two **solid edge lines** (both lanes).
+  The algorithm tracks the **dashed center line**; when dashes are missing it falls back to
+  the midpoint of the edge lines (SRS FR-7, FR-10). Leaving the edge lines = off track.
 - Simulator: **custom lightweight Python + OpenCV sim** (top-down track image + kinematic bicycle
   model + perspective projection to a low FPV camera). Rationale in `docs/simulator_review.md`.
 - Requirement IDs (FR-x / NFR-x) live in `docs/SRS.md`; reference them in tests and results.

@@ -58,7 +58,8 @@ The same code runs on a recorded video, in the simulator, and on the real car; o
 ## Scope
 
 **In scope**
-- Lane / middle-line detection on FPV frames, with a live overlay: middle line in **yellow**,
+- Middle-line detection on FPV frames: the car follows the **dashed center line**, and may use
+  both lanes (anywhere between the two solid edge lines). Live overlay: middle line in **yellow**,
   plus **Wheel** and **Speed** values on screen.
 - A controller that turns the lane position into Wheel (0–100 %, 50 % = straight) and
   Speed (0–100 %, forward only, no reverse).
