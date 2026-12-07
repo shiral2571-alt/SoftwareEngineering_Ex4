@@ -115,11 +115,11 @@ Download the course FPV videos into `data/` (see [data/README.md](data/README.md
 
 ```bash
 python run_video.py data/4.mp4            # live view: yellow middle line + Wheel/Speed
-python run_video.py data/4.mp4 --lines    # also tint the detected line pixels
+python run_video.py data/4.mp4 --lines    # also show a bird's-eye mini-map of the detected lines
 python run_video.py "data/*.mp4" --no-show  # process all videos as fast as possible
 ```
 
-Keys: `Q` quit, `Space` pause, `L` toggle line pixels. Every run is saved to
+Keys: `Q` quit, `Space` pause, `L` toggle the mini-map. Every run is saved to
 `recordings/<date-time>_<video>/`: `overlay.mp4`, `commands.csv`
 (`time,frame,wheel,speed`, one row per frame) and `summary.json` (detection rate, ms per frame,
 path of the input video). The input video is not copied: it is already in `data/`.

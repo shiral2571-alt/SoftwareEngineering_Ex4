@@ -8,7 +8,7 @@ Examples:
     python run_video.py data/4.mp4 --track board --lines
     python run_video.py data/*.mp4 --no-show          # batch: process as fast as possible
 
-Keys in the video window:  Q / Esc = quit,  Space = pause,  L = show detected line pixels.
+Keys in the video window:  Q / Esc = quit,  Space = pause,  L = bird's-eye mini-map of the detected lines.
 """
 
 from __future__ import annotations
@@ -97,7 +97,7 @@ def main() -> None:
     ap.add_argument("--out", default="recordings", help="output folder (default: recordings)")
     ap.add_argument("--no-show", action="store_true", help="don't open a window; process as fast as possible")
     ap.add_argument("--no-record", action="store_true", help="don't save videos and CSV")
-    ap.add_argument("--lines", action="store_true", help="tint the detected line pixels")
+    ap.add_argument("--lines", action="store_true", help="show a bird's-eye mini-map of the detected lines")
     args = ap.parse_args()
 
     cfg = load_config(args.config)

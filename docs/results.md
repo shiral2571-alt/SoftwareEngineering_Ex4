@@ -8,6 +8,38 @@ Command: `python run_video.py data/4.mp4 data/5.mp4 ... data/11.mp4 --no-show`
 
 All of `4`–`11` are real FPV recordings from the car driving on the track.
 
+### Detector v2: bird's-eye view
+
+The first version searched for dashes directly in the camera image. Near and far, dashes and pieces
+of solid lines look alike there, and it often followed a solid edge line. Version 2 first warps the
+floor to a top-down view (pinhole model fitted to the videos: horizon at 0.5 of the image height,
+focal length 0.6 of the width; the road edges come out parallel). In that view a dash always has the same
+size (board: about 0.6–1.0 camera-heights long, one every 1.4), solid lines are long, and the
+middle line is the only dashed line with solid lines half a road width away on both sides.
+
+| Video | Track | Frames | Dashed line found | Any estimate | ms / frame | Processing fps |
+|---|---|---|---|---|---|---|
+| 4 | board | 818 | 85.5 % | 95.8 % | 5.8 | 172 |
+| 5 | board | 1501 | 83.9 % | 99.5 % | 6.1 | 164 |
+| 6 | board | 595 | 92.8 % | 100 % | 6.1 | 165 |
+| 7 | board | 899 | 99.2 % | 100 % | 6.9 | 145 |
+| 8 | board | 1455 | 95.5 % | 99.8 % | 6.5 | 153 |
+| 9 | mat | 893 | 89.1 % | 100 % | 8.4 | 119 |
+| 10 | mat | 712 | 85.4 % | 100 % | 8.1 | 123 |
+| 11 | mat | 736 | 85.7 % | 100 % | 8.1 | 123 |
+
+**Checked by eye** (board, one frame every 3 s from videos 4–8, 70 frames): 8 frames show no track
+(hand on the camera, car upside down, only floor). Of the other 62, about 58 put the yellow line on
+the dashed middle line and 2–4 are doubtful. Version 1 got roughly half of the same frames wrong.
+
+**Mat:** much better on straight road, still wrong in some turns, where white markings (other
+roads' dashes, crossings) get chained instead of the middle line.
+
+**Real time (NFR-1):** met by both versions. v2 takes 6–8 ms per frame (≥ 119 fps), well under the 40 ms
+needed for 25 fps video.
+
+### Detector v1 (first version, image space), for comparison
+
 | Video | Track | Frames | Dashed line found | Any estimate (dashed / edges / hold) | ms / frame | Processing fps |
 |---|---|---|---|---|---|---|
 | 4 | board | 818 | 81.9 % | 99.8 % | 3.9 | 254 |
@@ -21,11 +53,8 @@ All of `4`–`11` are real FPV recordings from the car driving on the track.
 
 *demo1/demo2 are third-person phone videos, not FPV input; not listed.*
 
-**Real time (NFR-1):** met. Processing takes 4–7 ms per frame (≥ 140 fps), well under the 40 ms
-needed for 25 fps video.
-
-**Detection rate (NFR-12, target ≥ 90 % per track kind):** not met yet. These numbers say how often a
-line was *found*, not whether it was *correct*. Checking frames by eye:
+**v1 detection quality:** these numbers say how often a line was *found*, not whether it was
+*correct*. Checking frames by eye:
 - **Board (hand-drawn):** good when the car faces along the road. Most misses happen in sharp turns,
   when the camera looks across the track and the dashes ahead are out of view or seen from the side.
   On sharp turns the chain sometimes follows a far stretch of the track instead of the near one.
@@ -34,7 +63,6 @@ line was *found*, not whether it was *correct*. Checking frames by eye:
 - **Mat (printed):** noisier: heavy motion blur, a tilted camera, and white curb blocks and markings
   that look like dashes.
 
-**Next improvements (stages 3–5):** a bird's-eye (inverse perspective) view, so dash sizes and angles
-are true to the ground; checking that a dash chain has edge lines on **both** sides (only the
-center line does); tuning against ground truth from the simulator; and a hand-labelled set of
+**Next improvements (stages 3–5):** done in v2: bird's-eye view and the solid-lines-on-both-sides check.
+Still open: tuning against ground truth from the simulator; and a hand-labelled set of
 frames to measure *correct* detection, not just *found*.

@@ -1,13 +1,16 @@
 # Tunable parameters (SRS FR-14). Anything not set here uses the default in src/config.py,
 # where every parameter is explained. Unknown keys are an error, so typos are caught.
+# Floor distances are in camera heights (h): the height of the camera above the floor.
 
 [vision]
 track = "auto"        # "auto" | "board" (black lines on white) | "mat" (white lines on dark)
-roi_top = 0.55        # search for lines only below this fraction of the image height
-camera_x = 0.5        # horizontal camera position in the image (0.5 = center)
+horizon = 0.5         # horizon row, fraction of image height (measured on the sample videos)
+focal = 0.6           # camera focal length, fraction of image width
+road_width_board = 3.0  # distance between the two solid edge lines, in h
+road_width_mat = 5.6
 
 [control]
 max_speed = 60.0      # % - top speed on straights
 min_speed = 30.0      # % - speed in the sharpest turns
-lookahead = 0.3       # how far ahead the target point is (fraction of image height)
-steer_gain = 1.0      # wheel % per degree of target angle
+lookahead = 5.0       # target point distance ahead on the middle line, in h
+steer_gain = 1.5      # wheel % per degree of target angle

@@ -1,7 +1,8 @@
 """Turn the detected middle line into Wheel and Speed commands (SRS FR-11 .. FR-13).
 
 Pure-pursuit style: pick a target point on the middle line a fixed distance ahead of the car
-and steer toward it. The further the target is to the side, the more we turn and the slower we go.
+(measured on the floor, in camera heights h) and steer toward it. The angle is a real angle on the
+floor, thanks to the detector's bird's-eye view. The more we turn, the slower we go.
 
 Wheel: 0 % = full left, 50 % = straight, 100 % = full right.
 Speed: 0 % = stop, 100 % = maximum allowed. No reverse.
@@ -24,12 +25,12 @@ STRAIGHT = 50.0
 class Command:
     wheel: float  # %
     speed: float  # %
-    target: tuple[float, float] | None = None  # target point in image coords (for the overlay)
-    angle_deg: float = 0.0  # angle from straight ahead to the target, + = right
+    target: tuple[float, float] | None = None  # target point in image pixels (for the overlay)
+    angle_deg: float = 0.0  # angle on the floor from straight ahead to the target, + = right
 
 
 def target_point(path: list[tuple[float, float]], origin: tuple[float, float], distance: float):
-    """First point on the path that is at least `distance` pixels from the origin (else the last point)."""
+    """First point on the path that is at least `distance` from the origin (else the last point)."""
     o = np.asarray(origin)
     for p in path:
         if np.hypot(p[0] - o[0], p[1] - o[1]) >= distance:
@@ -55,11 +56,9 @@ class Controller:
             return Command(wheel=STRAIGHT, speed=speed, angle_deg=0.0)
         self._lost_time = 0.0
 
-        h = lane.frame_size[1]
-        target = target_point(lane.path, lane.origin, cfg.lookahead * h)
-        dx = target[0] - lane.origin[0]
-        dy = lane.origin[1] - target[1]
-        angle = math.degrees(math.atan2(dx, max(dy, 1e-6)))
+        tx, tz = target_point(lane.path_ground, (0.0, 0.0), cfg.lookahead)
+        angle = math.degrees(math.atan2(tx, max(tz, 1e-6)))
+        target = lane.to_image((tx, tz))
 
         d_angle = angle - self._prev_angle
         self._prev_angle = angle

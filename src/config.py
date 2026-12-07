@@ -15,49 +15,68 @@ DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.toml"
 
 @dataclass
 class VisionConfig:
+    """Lane detection. Distances on the ground are in units of the camera's height above the floor (h)."""
+
     # Every frame is resized to this width before processing (resolution independence, FR-8b).
     work_width: int = 480
-    # Only the part of the image below this fraction of the height is searched (the road).
-    roi_top: float = 0.55
     # Line color: "auto" (decide per frame), "board" (black lines on white), "mat" (white lines on dark).
     track: str = "auto"
-    # Median ROI brightness above this means a light surface (board) in "auto" mode.
-    auto_bright_threshold: int = 120
+    # "auto": the floor view is a board if at least this fraction of it is bright and colorless.
+    auto_bright_threshold: int = 150  # "bright" = HSV value above this
+    board_white_fraction: float = 0.3
     # On the mat, line pixels must be whitish: saturation (0-255) at most this.
     mat_max_saturation: int = 70
-    # Size of the morphological kernel that finds thin lines; must be wider than a line.
-    line_kernel: int = 21
-    # Minimum line contrast (0-255) after the top-hat / black-hat filter.
-    min_line_contrast: int = 40
-    # A dash: small blob, not too long, mostly filled.
-    dash_min_area: int = 12
-    dash_max_length: float = 0.22  # fraction of work_width
-    dash_max_width: float = 0.12  # fraction of work_width
-    dash_min_fill: float = 0.35
-    # Linking dashes into the center line.
-    link_max_angle_deg: float = 40.0
-    link_max_gap: float = 0.25  # fraction of work_width
+
+    # --- camera model for the bird's-eye view (measured from the sample videos) ---
+    horizon: float = 0.5  # horizon row, fraction of image height
+    focal: float = 0.6  # focal length, fraction of image width (0.6 = about 80 deg field of view)
+    camera_x: float = 0.5  # optical center column, fraction of image width
+    # Area of the floor that is analyzed: X = -bev_x .. +bev_x to the sides, up to bev_z ahead.
+    bev_x: float = 4.0
+    bev_z: float = 12.0
+    bev_ppu: int = 20  # bird's-eye pixels per h
+
+    # --- track size, per surface (measured on the sample videos), in h ---
+    road_width_board: float = 3.0  # distance between the two solid edge lines
+    road_width_mat: float = 5.6
+    dash_period_board: float = 1.4  # distance from one dash to the next
+    dash_period_mat: float = 2.0
+
+    # --- line pixels ---
+    line_kernel: int = 13  # bird's-eye pixels; must be wider than a line
+    min_line_contrast: int = 40  # 0-255, after the top-hat / black-hat filter
+
+    # --- dashes and solid lines (sizes in h) ---
+    dash_min_length: float = 0.25
+    dash_max_length: float = 1.8
+    dash_min_width: float = 0.06
+    dash_max_width: float = 0.35
+    dash_min_fill: float = 0.6
+    edge_min_length: float = 2.5  # a blob at least this long is a solid line
+    edge_max_bend: float = 1.0  # solid lines wider than this (curved in view) are not used for the fallback
+
+    # --- linking dashes into the middle line ---
+    # center-to-center distance between linked dashes, in dash periods (2.3 allows one missing dash)
+    link_min_periods: float = 0.45
+    link_max_periods: float = 2.3
+    link_max_angle_deg: float = 35.0
     min_dashes: int = 2
-    # Minimum empty gap between two linked dashes, as a fraction of the shorter dash's length.
-    dash_min_gap: float = 0.25
-    # How strongly to prefer a dash chain that starts near the car over a longer one further away.
-    start_dist_weight: float = 10.0
-    # The first dash of the chain must be in the lower part of the road area (fraction of its height).
-    start_max_height: float = 0.6
-    # A solid edge line: a long blob.
-    edge_min_length: float = 0.25  # fraction of work_width
+    start_max_z: float = 6.0  # the chain must start within this distance ahead of the camera
+    # Scoring of candidate chains.
+    start_dist_weight: float = 1.0  # per h of distance between the chain start and the expected position
+    side_weight: float = 2.0  # bonus when solid lines are seen half a road width to the side
+    on_edge_weight: float = 4.0  # penalty when the chain runs on top of a solid line
+
     # Keep the last good line for this many frames when detection fails.
     hold_frames: int = 8
-    # Where the car's camera is, horizontally (0.5 = image center).
-    camera_x: float = 0.5
 
 
 @dataclass
 class ControlConfig:
-    # The target point is this far along the middle line from the car (fraction of image height).
-    lookahead: float = 0.3
+    # Target point: this far ahead along the middle line, in camera heights (h) on the floor.
+    lookahead: float = 5.0
     # Steering: wheel offset (in %) per degree of target angle.
-    steer_gain: float = 1.0
+    steer_gain: float = 1.5
     # Damping on change of the target angle.
     steer_damping: float = 0.0
     max_wheel_offset: float = 50.0  # % from straight (50 = full lock)

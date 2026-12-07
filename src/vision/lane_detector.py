@@ -2,18 +2,24 @@
 
 How it works (classic computer vision, no training needed):
 
-1. Resize the frame and keep only the road part below the horizon (`roi_top`).
-2. Find thin lines that contrast with the surface. A morphological "black-hat" finds dark lines
-   on a light board, a "top-hat" finds light lines on a dark mat, so the line color does not
-   matter (FR-8a). Big areas (floor, walls) are ignored because they are wider than the kernel.
-3. Split the line pixels into blobs. Short, filled blobs are **dashes**; long ones are **solid edges**.
-4. Chain dashes into one path, starting near the car and walking forward: each next dash must be
-   close and roughly in the direction the chain is going. The longest sensible chain is the middle line.
-5. If there is no dash chain, fall back to the solid edges: walk up the image and take the point
-   midway between the left and right edge (FR-10).
-6. If that fails too, keep the last good line for a few frames ("hold"), then report "lost" (FR-9).
+1. **Bird's-eye view.** The floor is flat and the camera is fixed, so each image pixel below the
+   horizon maps to one point on the floor. We warp the image to a top-down view of the floor in
+   front of the car. Distances are in units of the camera's height above the floor (h).
+   In this view a dash has the same size near and far, the road has a constant width,
+   and angles are real angles, which makes everything below simpler and more reliable.
+2. **Line pixels.** A morphological "black-hat" finds dark lines on a light board, a "top-hat"
+   finds light lines on a dark mat, so the line color does not matter (FR-8a).
+3. **Blobs.** Short blobs of dash size are **dashes**; long blobs are **solid lines**.
+4. **Chain.** Dashes are linked into chains: each next dash must be about one dash period further,
+   in the direction the chain is going. Each chain is scored: it should start near the car (or
+   near last frame's line), be long, have solid lines about half a road width to its sides
+   (only the middle line has that), and must not run on top of a solid line.
+5. **Fallback** (FR-10): no chain, but a solid line is visible: the middle line is half a road width
+   from it, on the car's side.
+6. **Hold, then lost** (FR-9): keep the last good line for a few frames, then report "lost".
 
-The result is a path of points in the original frame's pixel coordinates, ordered from the car outward.
+The result is the middle line on the floor (`path_ground`, for control) and in the image (`path`,
+for drawing), both ordered from the car outward.
 """
 
 from __future__ import annotations
@@ -29,50 +35,82 @@ from src.config import VisionConfig
 DASHED, EDGES, HOLD, LOST = "dashed", "edges", "hold", "lost"
 
 
+def _unit(v) -> np.ndarray:
+    v = np.asarray(v, float)
+    n = float(np.hypot(v[0], v[1]))
+    return v / n if n > 1e-9 else np.array([0.0, 1.0])
+
+
+def _angle_between(a, b) -> float:
+    c = float(np.clip(np.dot(_unit(a), _unit(b)), -1.0, 1.0))
+    return math.degrees(math.acos(c))
+
+
+class Ground:
+    """Pinhole camera looking at a flat floor. Ground point (X, Z): X to the right, Z ahead, in h."""
+
+    def __init__(self, cfg: VisionConfig, width: int, height: int):
+        self.cx, self.yh, self.f = cfg.camera_x * width, cfg.horizon * height, cfg.focal * width
+        self.zmin = self.f / (height - self.yh)  # floor distance seen at the bottom image row
+        self.ppu, self.bx, self.bz = cfg.bev_ppu, cfg.bev_x, cfg.bev_z
+        img_to_ground = np.array([[1, 0, -self.cx], [0, 0, self.f], [0, 1, -self.yh]], float)
+        ground_to_bev = np.array([[self.ppu, 0, self.bx * self.ppu], [0, -self.ppu, self.bz * self.ppu], [0, 0, 1]])
+        self.img_to_bev = ground_to_bev @ img_to_ground
+        self.bev_size = (int(2 * self.bx * self.ppu), max(1, int((self.bz - self.zmin) * self.ppu)))
+
+    def bev_to_ground(self, u, v) -> np.ndarray:
+        return np.array([u / self.ppu - self.bx, self.bz - v / self.ppu])
+
+    def ground_to_bev(self, p) -> tuple[int, int]:
+        return int(round((p[0] + self.bx) * self.ppu)), int(round((self.bz - p[1]) * self.ppu))
+
+    def ground_to_image(self, p) -> tuple[float, float]:
+        z = max(float(p[1]), 1e-3)
+        return self.cx + self.f * p[0] / z, self.yh + self.f / z
+
+
 @dataclass
 class Blob:
-    center: np.ndarray  # (x, y) in work coordinates
-    direction: np.ndarray  # unit vector along the blob's long side
-    length: float
-    width: float
-    area: float
-    contour: np.ndarray
+    center: np.ndarray  # ground (X, Z)
+    direction: np.ndarray  # unit vector along the long side, ground coords
+    length: float  # h
+    width: float  # h
+    contour: np.ndarray  # bird's-eye pixel contour
 
 
 @dataclass
 class LaneResult:
-    path: list[tuple[float, float]]  # middle line, original pixel coords, nearest point first
+    path: list[tuple[float, float]]  # middle line in original image pixels, nearest first
+    path_ground: list[tuple[float, float]]  # middle line on the floor (X right, Z ahead) in h, nearest first
     mode: str  # dashed | edges | hold | lost
     confidence: float  # 0..1
     surface: str  # board | mat
-    origin: tuple[float, float]  # the car's position in the image (bottom, camera_x)
+    origin: tuple[float, float]  # the car's position in the image (bottom center)
     frame_size: tuple[int, int]  # (width, height) of the original frame
-    roi_top_y: int  # first image row that was searched, original coords
+    roi_top_y: int  # furthest image row that is analyzed (original pixels)
     num_dashes: int = 0
+    camera: tuple[float, float, float] = (0.0, 0.0, 1.0)  # (cx, horizon_y, focal) in original pixels
     debug: dict = field(default_factory=dict)
 
     @property
     def found(self) -> bool:
-        return self.mode != LOST and len(self.path) >= 2
+        return self.mode != LOST and len(self.path_ground) >= 2
 
-
-def _unit(v: np.ndarray) -> np.ndarray:
-    n = float(np.hypot(v[0], v[1]))
-    return v / n if n > 1e-9 else np.array([0.0, -1.0])
-
-
-def _angle_between(a: np.ndarray, b: np.ndarray) -> float:
-    c = float(np.clip(np.dot(_unit(a), _unit(b)), -1.0, 1.0))
-    return math.degrees(math.acos(c))
+    def to_image(self, p) -> tuple[float, float]:
+        """Floor point (X, Z) -> original image pixel."""
+        cx, yh, f = self.camera
+        z = max(float(p[1]), 1e-3)
+        return cx + f * p[0] / z, yh + f / z
 
 
 class LaneDetector:
     def __init__(self, cfg: VisionConfig):
         self.cfg = cfg
-        self._prev_path: list[np.ndarray] | None = None  # work coords
-        self._frames_since_good = 10**6
-        self._brightness = None  # smoothed ROI brightness for auto surface detection
-        self._half_width_ratio = None  # road half-width / distance below horizon (learned)
+        self._ground: Ground | None = None
+        self._ground_size: tuple[int, int] | None = None
+        self._prev: list[np.ndarray] | None = None  # last good ground path
+        self._since_good = 10**6
+        self._brightness = None
 
     def reset(self) -> None:
         self.__init__(self.cfg)
@@ -82,132 +120,172 @@ class LaneDetector:
         cfg = self.cfg
         h0, w0 = frame.shape[:2]
         scale = cfg.work_width / w0
-        W, H = cfg.work_width, max(1, int(round(h0 * scale)))
+        W, H = cfg.work_width, max(2, int(round(h0 * scale)))
+        if self._ground_size != (W, H):
+            self._ground, self._ground_size = Ground(cfg, W, H), (W, H)
+        g = self._ground
         img = cv2.resize(frame, (W, H), interpolation=cv2.INTER_AREA)
-        y0 = int(H * cfg.roi_top)
-        origin = np.array([cfg.camera_x * W, float(H)])
 
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        surface = self._surface(gray[y0:])
-        mask = self._line_mask(gray[y0:], surface, img[y0:])
-        dashes, edges = self._blobs(mask, y0, W)
+        bev, valid = self._warp(img, g)
+        gray = cv2.cvtColor(bev, cv2.COLOR_BGR2GRAY)
+        surface = self._surface(bev, valid)
+        mask = self._line_mask(gray, bev, valid, surface)
+        self._road_width = cfg.road_width_board if surface == "board" else cfg.road_width_mat
+        self._period = cfg.dash_period_board if surface == "board" else cfg.dash_period_mat
+        dashes, edges = self._blobs(mask, g)
+        edge_mask = np.zeros_like(mask)
+        if edges:
+            cv2.drawContours(edge_mask, [e.contour for e in edges], -1, 255, cv2.FILLED)
 
         path, mode, conf = None, LOST, 0.0
-        # the chain must start in the near part of the road, not on a far stretch near the horizon
-        near_y = H - self.cfg.start_max_height * (H - y0)
-        chain = self._best_chain(dashes, origin, W, near_y)
+        chain = self._best_chain(dashes, edge_mask, g)
         if len(chain) >= cfg.min_dashes:
-            path, mode = self._chain_to_path(chain, H), DASHED
-            conf = min(1.0, 0.4 + 0.15 * len(chain))
+            path, mode = self._chain_path(chain, g), DASHED
+            conf = min(1.0, 0.4 + 0.12 * len(chain))
         else:
-            edge_mask = np.zeros_like(mask)
-            if edges:
-                cv2.drawContours(edge_mask, [e.contour - np.array([[[0, y0]]]) for e in edges], -1, 255, cv2.FILLED)
-            path = self._edges_path(edge_mask, y0, origin, W, H)
+            chain = []
+            path = self._edge_path(edges, mask, g)
             if path is not None:
                 mode, conf = EDGES, 0.5
 
         if path is not None:
-            self._prev_path = path
-            self._frames_since_good = 0
+            self._prev, self._since_good = path, 0
         else:
-            self._frames_since_good += 1
-            if self._prev_path is not None and self._frames_since_good <= cfg.hold_frames:
-                path, mode = self._prev_path, HOLD
-                conf = 0.3 * (1 - self._frames_since_good / (cfg.hold_frames + 1))
+            self._since_good += 1
+            if self._prev is not None and self._since_good <= cfg.hold_frames:
+                path, mode = self._prev, HOLD
+                conf = 0.3 * (1 - self._since_good / (cfg.hold_frames + 1))
 
-        out_path = [(float(p[0] / scale), float(p[1] / scale)) for p in (path or [])]
+        path = path or []
+        inv = 1.0 / scale
+        image_path = [(x * inv, y * inv) for x, y in (g.ground_to_image(p) for p in path)]
         return LaneResult(
-            path=out_path,
+            path=image_path,
+            path_ground=[(float(p[0]), float(p[1])) for p in path],
             mode=mode,
             confidence=conf,
             surface=surface,
-            origin=(float(origin[0] / scale), float(origin[1] / scale)),
+            origin=(g.cx * inv, float(h0)),
             frame_size=(w0, h0),
-            roi_top_y=int(y0 / scale),
+            roi_top_y=int((g.yh + g.f / cfg.bev_z) * inv),
             num_dashes=len(chain),
-            debug={
-                "scale": scale,
-                "mask": mask,
-                "dashes": [d.contour for d in chain],
-                "edges": [e.contour for e in edges],
-            },
+            camera=(g.cx * inv, g.yh * inv, g.f * inv),
+            debug={"bev": bev, "mask": mask, "edge_mask": edge_mask, "ground": g,
+                   "chain": [d.contour for d in chain]},
         )
 
-    # ------------------------------------------------------------ line pixels
-    def _surface(self, roi_gray: np.ndarray) -> str:
+    # ------------------------------------------------------------ bird's-eye view
+    @staticmethod
+    def _warp(img: np.ndarray, g: Ground) -> tuple[np.ndarray, np.ndarray]:
+        bev = cv2.warpPerspective(img, g.img_to_bev, g.bev_size, flags=cv2.INTER_LINEAR)
+        ones = np.full(img.shape[:2], 255, np.uint8)
+        valid = cv2.warpPerspective(ones, g.img_to_bev, g.bev_size, flags=cv2.INTER_NEAREST)
+        return bev, valid
+
+    def _surface(self, bev: np.ndarray, valid: np.ndarray) -> str:
+        """Board = a large part of the floor view is bright and colorless (white board).
+        On the mat only the thin lines are white, so that fraction stays small."""
         cfg = self.cfg
         if cfg.track in ("board", "mat"):
             return cfg.track
-        med = float(np.median(roi_gray))
-        self._brightness = med if self._brightness is None else 0.8 * self._brightness + 0.2 * med
-        return "board" if self._brightness > cfg.auto_bright_threshold else "mat"
+        hsv = cv2.cvtColor(bev, cv2.COLOR_BGR2HSV)[valid > 0]
+        if hsv.size == 0:
+            return "board" if (self._brightness or 1.0) >= cfg.board_white_fraction else "mat"
+        white = float(np.mean((hsv[:, 2] > cfg.auto_bright_threshold) & (hsv[:, 1] < 60)))
+        self._brightness = white if self._brightness is None else 0.9 * self._brightness + 0.1 * white
+        return "board" if self._brightness >= cfg.board_white_fraction else "mat"
 
-    def _line_mask(self, roi_gray: np.ndarray, surface: str, roi_bgr: np.ndarray) -> np.ndarray:
-        k = self.cfg.line_kernel
-        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    def _line_mask(self, gray, bev, valid, surface) -> np.ndarray:
+        cfg = self.cfg
+        g = gray.copy()
+        if (valid == 0).any():  # fill outside the camera view with the floor color: no fake edges
+            vals = gray[valid > 0]
+            g[valid == 0] = int(np.median(vals)) if vals.size else 128
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (cfg.line_kernel, cfg.line_kernel))
         op = cv2.MORPH_BLACKHAT if surface == "board" else cv2.MORPH_TOPHAT
-        resp = cv2.morphologyEx(roi_gray, op, kernel)
-        mask = (resp > self.cfg.min_line_contrast).astype(np.uint8) * 255
+        resp = cv2.morphologyEx(g, op, k)
+        mask = (resp > cfg.min_line_contrast).astype(np.uint8) * 255
         if surface == "mat":  # mat lines are white: drop colored decorations (yellow paint, grass, red curbs)
-            sat = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2HSV)[:, :, 1]
-            mask[sat > self.cfg.mat_max_saturation] = 0
+            sat = cv2.cvtColor(bev, cv2.COLOR_BGR2HSV)[:, :, 1]
+            mask[sat > cfg.mat_max_saturation] = 0
+        mask[cv2.erode(valid, np.ones((3, 3), np.uint8)) == 0] = 0
         return cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
 
-    def _blobs(self, mask: np.ndarray, y0: int, W: int) -> tuple[list[Blob], list[Blob]]:
+    def _blobs(self, mask: np.ndarray, g: Ground) -> tuple[list[Blob], list[Blob]]:
         cfg = self.cfg
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         dashes, edges = [], []
-        horizon_band = 0.06 * mask.shape[0]
         for c in contours:
             area = cv2.contourArea(c) + 0.5 * cv2.arcLength(c, True)  # count border pixels too
-            if area < cfg.dash_min_area:
+            if area < 4:
                 continue
-            (cx, cy), (rw, rh), _ = cv2.minAreaRect(c)
-            length, width = max(rw, rh), max(1.0, min(rw, rh))
-            box = cv2.boxPoints(((cx, cy), (rw, rh), _))
+            (cu, cv), (rw, rh), ang = cv2.minAreaRect(c)
+            length, width = max(rw, rh) / g.ppu, max(1.0, min(rw, rh)) / g.ppu
+            box = cv2.boxPoints(((cu, cv), (rw, rh), ang))
             e1, e2 = box[1] - box[0], box[2] - box[1]
-            direction = _unit(e1 if np.hypot(*e1) >= np.hypot(*e2) else e2)
-            c_full = c + np.array([[[0, y0]]])
-            blob = Blob(np.array([cx, cy + y0]), direction, length, width, area, c_full)
-            if length >= cfg.edge_min_length * W:
+            e = e1 if np.hypot(*e1) >= np.hypot(*e2) else e2
+            direction = _unit([e[0], -e[1]])  # bird's-eye v axis points backward
+            blob = Blob(g.bev_to_ground(cu, cv), direction, length, width, c)
+            fill = area / (max(rw, 1.0) * max(rh, 1.0))
+            if length >= cfg.edge_min_length:
                 edges.append(blob)
-            elif (
-                length <= cfg.dash_max_length * W
-                and width <= cfg.dash_max_width * W
-                and area / (length * width + 1e-9) >= cfg.dash_min_fill
-                and cy > horizon_band
-            ):
+            elif (cfg.dash_min_length <= length <= cfg.dash_max_length
+                  and cfg.dash_min_width <= width <= cfg.dash_max_width
+                  and fill >= cfg.dash_min_fill):
                 dashes.append(blob)
         return dashes, edges
 
-    # ------------------------------------------------------------ dash chain
-    def _best_chain(self, dashes: list[Blob], origin: np.ndarray, W: int, near_y: float) -> list[Blob]:
-        near = [d for d in dashes if d.center[1] >= near_y]
+    # ------------------------------------------------------------ dash chains
+    def _recent(self) -> bool:
+        return self._prev is not None and self._since_good <= self.cfg.hold_frames
+
+    def _hint(self, g: Ground) -> np.ndarray:
+        """Where we expect the middle line to start: last frame's line, else straight ahead."""
+        z0 = g.zmin + 1.5
+        if self._recent():
+            return min(self._prev, key=lambda p: abs(p[1] - z0))
+        return np.array([0.0, z0])
+
+    def _best_chain(self, dashes: list[Blob], edge_mask: np.ndarray, g: Ground) -> list[Blob]:
+        cfg = self.cfg
+        near = [d for d in dashes if d.center[1] <= cfg.start_max_z]
         if not near:
             return []
-        prev_near = self._prev_path[1] if self._prev_path is not None and len(self._prev_path) > 1 else None
-        hint = prev_near if prev_near is not None else origin
-        starts = sorted(near, key=lambda d: np.hypot(*(d.center - hint)))[:4]
+        hint = self._hint(g)
+        k = int(0.6 * g.ppu) | 1
+        on_edge = cv2.dilate(edge_mask, np.ones((k, k), np.uint8))
         best, best_score = [], -1e9
-        for s in starts:
-            chain = self._grow_chain(s, dashes, origin, W)
-            # prefer the chain the car is on: it starts close to the car (or to last frame's line)
-            start_dist = np.hypot(*(s.center - hint)) / W
-            score = min(len(chain), 6) - self.cfg.start_dist_weight * start_dist
-            if prev_near is not None and self._frames_since_good <= self.cfg.hold_frames:
-                score -= 4.0 * self._dist_to_path(s.center, self._prev_path) / W
+        for s in sorted(near, key=lambda d: np.hypot(*(d.center - hint)))[:5]:
+            chain = self._grow(s, dashes)
+            score = float(min(len(chain), 8))
+            score -= cfg.start_dist_weight * float(np.hypot(*(chain[0].center - hint)))
+            score += cfg.side_weight * self._side_support(chain, edge_mask, g)
+            score -= cfg.on_edge_weight * float(np.mean([self._px(on_edge, g, d.center) for d in chain]))
+            if self._recent():
+                score -= 0.5 * float(np.mean([min(np.hypot(*(d.center - p)) for p in self._prev) for d in chain]))
             if score > best_score:
                 best, best_score = chain, score
         return best
 
-    def _grow_chain(self, start: Blob, dashes: list[Blob], origin: np.ndarray, W: int) -> list[Blob]:
+    def _forward(self, d: Blob) -> np.ndarray:
+        """The dash's direction, pointing the way the car is going."""
+        u = d.direction
+        if abs(u[1]) >= 0.3:
+            return u if u[1] >= 0 else -u
+        # a dash across the view: keep last frame's turning direction, else point away from the car
+        ref = _unit(self._prev[-1] - self._prev[0]) if self._recent() and len(self._prev) > 1 else d.center
+        return u if np.dot(u, ref) >= 0 else -u
+
+    def _grow(self, start: Blob, dashes: list[Blob]) -> list[Blob]:
+        u = self._forward(start)
+        fwd = self._extend(start, u, dashes, {id(start)})
+        back = self._extend(start, -u, dashes, {id(start)} | {id(d) for d in fwd})
+        return back[::-1] + [start] + fwd
+
+    def _extend(self, start: Blob, u: np.ndarray, dashes: list[Blob], used: set) -> list[Blob]:
         cfg = self.cfg
-        u = start.direction if np.dot(start.direction, start.center - origin) >= 0 else -start.direction
-        if start.length < 1.5 * start.width:  # a dot has no direction: point away from the car
-            u = _unit(start.center - origin)
-        chain, used, cur = [start], {id(start)}, start
-        max_gap = cfg.link_max_gap * W
+        out, cur, used = [], start, set(used)
+        dmin, dmax = cfg.link_min_periods * self._period, cfg.link_max_periods * self._period
         while True:
             best, best_cost = None, 1e9
             for d in dashes:
@@ -215,86 +293,105 @@ class LaneDetector:
                     continue
                 v = d.center - cur.center
                 dist = float(np.hypot(*v))
-                if dist < 2 or dist > max_gap:
+                if not dmin <= dist <= dmax:
                     continue
                 ang = _angle_between(v, u)
                 if ang > cfg.link_max_angle_deg:
                     continue
-                # dashes have real gaps between them; pieces of a broken solid line almost touch
-                gap = dist - 0.5 * (cur.length + d.length)
-                if gap < max(2.0, cfg.dash_min_gap * min(cur.length, d.length)):
-                    continue
-                # a long dash must also point along the link (dashes of one line are aligned)
-                if d.length >= 2 * d.width:
+                if d.length >= 2.5 * d.width:  # an elongated dash must point along the line
                     a2 = _angle_between(v, d.direction)
                     if min(a2, 180 - a2) > cfg.link_max_angle_deg:
                         continue
-                cost = dist * (1 + ang / 30.0)
+                if dist - 0.5 * (cur.length + d.length) < 0.15:  # dashes have real gaps between them
+                    continue
+                cost = dist * (1 + ang / 20.0)
                 if cost < best_cost:
                     best, best_cost = d, cost
             if best is None:
-                return chain
+                return out
             v = _unit(best.center - cur.center)
-            d_dir = best.direction if np.dot(best.direction, v) >= 0 else -best.direction
-            u = _unit(v + (d_dir if best.length >= 1.5 * best.width else v))
-            chain.append(best)
+            dd = best.direction if np.dot(best.direction, v) >= 0 else -best.direction
+            u = _unit(v + dd) if best.length >= 2.5 * best.width else v
+            out.append(best)
             used.add(id(best))
             cur = best
 
-    def _chain_to_path(self, chain: list[Blob], H: int) -> list[np.ndarray]:
-        pts = []
-        for i, d in enumerate(chain):
-            nxt = chain[i + 1].center if i + 1 < len(chain) else d.center + d.direction
-            prv = chain[i - 1].center if i > 0 else d.center - (nxt - d.center)
-            u = _unit(nxt - prv)
-            half = 0.5 * d.length * (u if d.length >= 1.5 * d.width else 0)
-            pts += [d.center - half, d.center + half] if d.length >= 1.5 * d.width else [d.center]
-        # extend the line from the first dash down to the bottom of the image (cosmetic + offset)
-        first, second = pts[0], pts[1] if len(pts) > 1 else pts[0]
-        back = _unit(first - second)
-        if back[1] > 0.5:
-            t = min((H - 1 - first[1]) / back[1], 0.35 * H)
-            pts.insert(0, first + back * t)
-        return pts
-
-    # ------------------------------------------------------------ edge fallback
-    def _edges_path(self, mask, y0, origin, W, H) -> list[np.ndarray] | None:
-        """Walk up the image row by row; center = midway between the nearest line pixels left and right."""
-        x = (self._prev_path[0][0] if self._prev_path is not None and self._frames_since_good <= 2
-             else origin[0])
-        horizon = y0 - 0.05 * H
-        pts, misses, both = [], 0, 0
-        for y in range(H - 1, y0 + int(0.1 * (H - y0)), -4):
-            row = mask[y - y0]
-            xi = int(np.clip(x, 0, W - 1))
-            left = np.flatnonzero(row[:xi])
-            right = np.flatnonzero(row[xi:])
-            lx = left[-1] if left.size else None
-            rx = xi + right[0] if right.size else None
-            depth = max(1.0, y - horizon)
-            if lx is not None and rx is not None:
-                half = (rx - lx) / 2
-                if half < 0.03 * W:  # both hits on the same line
-                    misses += 1
-                    continue
-                r = half / depth
-                self._half_width_ratio = r if self._half_width_ratio is None else 0.9 * self._half_width_ratio + 0.1 * r
-                x = (lx + rx) / 2
-                both += 1
-            elif self._half_width_ratio is not None and (lx is not None or rx is not None):
-                half = self._half_width_ratio * depth
-                x = lx + half if lx is not None else rx - half
-            else:
-                misses += 1
-                if misses > 6:
-                    break
-                continue
-            pts.append(np.array([x, float(y)]))
-        # trust it only if both edges were really seen on several rows (not one line followed alone)
-        if len(pts) < 5 or both < max(3, len(pts) // 3):
-            return None
-        return pts
+    def _side_support(self, chain: list[Blob], edge_mask: np.ndarray, g: Ground) -> float:
+        """0..1: how often a solid line is found about half a road width to the left / right."""
+        half = 0.5 * self._road_width
+        hits = 0
+        for d in chain:
+            n = np.array([-d.direction[1], d.direction[0]])
+            for side in (-1, 1):
+                if any(self._px(edge_mask, g, d.center + side * t * n) for t in np.linspace(0.6 * half, 1.4 * half, 7)):
+                    hits += 1
+        return hits / (2 * len(chain))
 
     @staticmethod
-    def _dist_to_path(p: np.ndarray, path: list[np.ndarray]) -> float:
-        return float(min(np.hypot(*(p - q)) for q in path))
+    def _px(mask: np.ndarray, g: Ground, p) -> bool:
+        u, v = g.ground_to_bev(p)
+        return 0 <= v < mask.shape[0] and 0 <= u < mask.shape[1] and mask[v, u] > 0
+
+    def _chain_path(self, chain: list[Blob], g: Ground) -> list[np.ndarray]:
+        pts = []
+        for i, d in enumerate(chain):
+            nxt = chain[i + 1].center if i + 1 < len(chain) else d.center + (d.center - chain[i - 1].center)
+            prv = chain[i - 1].center if i > 0 else d.center - (nxt - d.center)
+            u = _unit(nxt - prv)
+            pts += [d.center - 0.5 * d.length * u, d.center + 0.5 * d.length * u]
+        return self._extend_to_car(pts, g)
+
+    @staticmethod
+    def _extend_to_car(pts: list[np.ndarray], g: Ground) -> list[np.ndarray]:
+        """Continue the line backward to the bottom of the image (nearest visible floor)."""
+        first, second = pts[0], pts[min(1, len(pts) - 1)]
+        back = _unit(first - second)
+        if back[1] < -0.3 and first[1] > g.zmin:
+            t = min((first[1] - g.zmin) / -back[1], 3.0)
+            pts = [first + back * t] + pts
+        return pts
+
+    # ------------------------------------------------------------ fallback: solid lines
+    def _edge_path(self, edges: list[Blob], mask: np.ndarray, g: Ground) -> list[np.ndarray] | None:
+        """Middle line = the nearest solid line, shifted half a road width toward the car."""
+        best, best_d = None, 1e9
+        for e in edges:
+            if e.width > self.cfg.edge_max_bend:  # strongly curved in view: too unreliable to offset
+                continue
+            pts = self._centerline(e, mask, g)
+            if len(pts) < 3:
+                continue
+            d = min(np.hypot(*p) for p in pts)
+            if d < best_d:
+                best, best_d = pts, d
+        if best is None:
+            return None
+        half = 0.5 * self._road_width
+        out = []
+        for i, p in enumerate(best):
+            t = _unit(best[min(i + 1, len(best) - 1)] - best[max(i - 1, 0)])
+            n = np.array([-t[1], t[0]])
+            n = n if np.dot(-p, n) >= 0 else -n  # toward the car
+            out.append(p + half * n)
+        return self._extend_to_car(out, g)
+
+    @staticmethod
+    def _centerline(e: Blob, mask: np.ndarray, g: Ground) -> list[np.ndarray]:
+        """Points along a solid line, from near to far."""
+        blob = np.zeros_like(mask)
+        cv2.drawContours(blob, [e.contour], -1, 255, cv2.FILLED)
+        vs, us = np.nonzero(blob & mask)
+        if us.size < 5:
+            return []
+        P = np.stack([us / g.ppu - g.bx, g.bz - vs / g.ppu], axis=1)
+        axis = e.direction if e.direction[1] >= 0 else -e.direction
+        s = P @ axis
+        bins = np.arange(s.min(), s.max() + 0.5, 0.5)
+        pts = []
+        for a, b in zip(bins[:-1], bins[1:]):
+            sel = (s >= a) & (s < b)
+            if sel.sum() >= 2:
+                pts.append(P[sel].mean(axis=0))
+        if pts and np.hypot(*pts[-1]) < np.hypot(*pts[0]):  # along the line, nearest end first
+            pts.reverse()
+        return pts

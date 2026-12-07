@@ -100,9 +100,13 @@ This file is the shared memory between both machines – keep it current, keep i
 
 Decisions so far:
 - Python >= 3.11 (uses tomllib). Tests use synthetic frames (tests/synthetic.py), not the videos.
-- Vision: morphological black-hat/top-hat finds thin lines of either color; dashes are chained
-  from the car outward; fallback = midpoint of solid edges; then hold; then lost.
-- Control (simple for now): pure pursuit to a target point on the line; speed drops with wheel offset.
+- Vision works in a **bird's-eye view** of the floor (pinhole model: horizon 0.5 H, focal 0.6 W,
+  measured on the sample videos). Floor units = camera heights (h). Board: road 3.0 h wide, dash period
+  1.4 h; mat: road 5.6 h, period 2.0 h. Black-hat/top-hat finds lines of either color; dash-size blobs are
+  chained; chains are scored by start near car / last line, length, solid lines half a road width to
+  the sides, not lying on a solid line. Fallback = nearest solid line shifted half a road width; then hold; then lost.
+- Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
+- Control (simple for now): pure pursuit to a target point on the line, 5 h ahead on the floor; speed drops with wheel offset.
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.

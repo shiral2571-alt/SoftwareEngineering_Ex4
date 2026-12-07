@@ -22,6 +22,24 @@ def _text(img, text, org, size, color=WHITE, thick=2):
     cv2.putText(img, text, org, cv2.FONT_HERSHEY_SIMPLEX, size, color, thick, cv2.LINE_AA)
 
 
+def _draw_minimap(img, lane: LaneResult, s: float) -> None:
+    """Small bird's-eye view (top right): floor, detected lines, middle line."""
+    g = lane.debug["ground"]
+    bev = lane.debug["bev"].copy()
+    bev[lane.debug["mask"] > 0] = (255, 0, 255)
+    bev[lane.debug["edge_mask"] > 0] = (0, 0, 200)
+    if len(lane.path_ground) >= 2:
+        pts = np.array([g.ground_to_bev(p) for p in lane.path_ground], np.int32).reshape(-1, 1, 2)
+        cv2.polylines(bev, [pts], False, YELLOW, 2)
+    cv2.drawContours(bev, lane.debug["chain"], -1, GREEN, 1)
+    mh = int(220 * s)
+    mw = int(mh * bev.shape[1] / bev.shape[0])
+    mini = cv2.resize(bev, (mw, mh))
+    x0, y0 = img.shape[1] - mw - int(60 * s), int(10 * s)
+    img[y0:y0 + mh, x0:x0 + mw] = mini
+    cv2.rectangle(img, (x0, y0), (x0 + mw, y0 + mh), WHITE, 1)
+
+
 def draw_overlay(
     frame: np.ndarray,
     lane: LaneResult,
@@ -36,10 +54,8 @@ def draw_overlay(
     s = w / 960.0  # scale drawing to the frame size
     t = max(1, int(round(2 * s)))
 
-    if show_lines and "mask" in lane.debug:  # detected line pixels, tinted
-        m = cv2.resize(lane.debug["mask"], (w, h - lane.roi_top_y), interpolation=cv2.INTER_NEAREST)
-        roi = img[lane.roi_top_y:]
-        roi[m > 0] = (0.5 * roi[m > 0] + 0.5 * np.array([255, 0, 255])).astype(np.uint8)
+    if show_lines and "bev" in lane.debug:  # bird's-eye mini-map with the detected line pixels
+        _draw_minimap(img, lane, s)
 
     # middle line
     if len(lane.path) >= 2:
