@@ -52,12 +52,13 @@ src/config.py  all parameters + defaults; config.toml (repo root) overrides them
 run_video.py   stage 2 entry point: run the pipeline on recorded videos
 check_car.py   real car: connection check (network, video, snapshot, steer/drive/latency tests)
 run_car.py     real car: autonomous driving, starts stopped (Space), records everything
+run_web.py     phone web app: --car / --video FILE / (default) simulator; prints the phone URL
 run_sim.py     stage 4 entry point: drive in the simulator (--runs N = benchmark on random tracks,
                --manual / M key = keyboard driving via src/control/manual.py; testing only, never in a race)
 src/control/ offset -> wheel/speed controller
 src/sim/     simulator adapter
 src/car/     real car: protocol.py (percent -> UDP bytes), video.py (newest-frame RTSP), link.py (heartbeat, arm, watchdog)
-src/webapp/  smartphone web UI
+src/webapp/  session.py (control loop thread + Sim/Car/Video backends), server.py (Flask page, MJPEG, API)
 tests/
 recordings/  race outputs (videos + CSV) – large files not committed
 data/        FPV input videos – not committed (use .gitignore / Git LFS)
@@ -110,7 +111,8 @@ This file is the shared memory between both machines – keep it current, keep i
 - [x] Stage 4 – simulator (`src/sim/`, `run_sim.py`): same camera model as the detector, bicycle-model car,
   latency, laps/off-track scoring, random tracks. Controller passes 20/20 random board tracks at default speed.
 - [ ] Stage 5 – benchmark / tuning ("training") + testing strategy.
-- [ ] Stage 6 – smartphone web app (Start / Stop / Record, live overlay view).
+- [x] Stage 6 – phone web app (`run_web.py`): Start/Stop, speed limit, live MJPEG view, status; records each
+  Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
 - [~] Stage 7 – car adapter + check_car.py + run_car.py done (tested with a fake car / video files only).
   Still: calibrate on the real car (steer/throttle bytes, latency), races, recorded demo, conclusions.
 

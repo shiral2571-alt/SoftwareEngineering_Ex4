@@ -24,3 +24,7 @@ steer_left = 0x40     # steering byte at Wheel 0 % (full left); swap with steer_
 steer_right = 0xC0    # steering byte at Wheel 100 % (full right)
 throttle_min = 0x84   # throttle byte at the smallest speed that moves the car
 throttle_full = 0xA0  # throttle byte at Speed 100 %
+
+[web]
+port = 5000
+client_timeout = 3.0  # stop the car if the phone page is not heard from for this long (seconds)

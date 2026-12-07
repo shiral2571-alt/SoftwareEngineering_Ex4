@@ -158,11 +158,24 @@ class CarConfig:
 
 
 @dataclass
+class WebConfig:
+    """Phone web app (SRS FR-20 .. FR-24)."""
+
+    port: int = 5000
+    # Safety: stop the car if the phone page has not been heard from for this long (0 = off).
+    client_timeout: float = 3.0
+    # Live view sent to the phone: smaller and compressed, since the phone may share the car's WiFi.
+    jpeg_width: int = 640
+    jpeg_quality: int = 70
+
+
+@dataclass
 class Config:
     vision: VisionConfig = field(default_factory=VisionConfig)
     control: ControlConfig = field(default_factory=ControlConfig)
     sim: SimConfig = field(default_factory=SimConfig)
     car: CarConfig = field(default_factory=CarConfig)
+    web: WebConfig = field(default_factory=WebConfig)
 
 
 def _apply(obj, values: dict) -> None:

@@ -141,6 +141,7 @@ frame-source and command-sink interfaces.
 | FR-22 | The web app shall show the live overlay video and the current Wheel/Speed. |
 | FR-23 | The web app shall let the user choose the speed limit (e.g. slow / normal / fast) before a run. |
 | FR-24 | The web app shall show the status: connected / running / lane lost / stopped. |
+| FR-24a | If the phone stops communicating with the laptop for a configurable time (default 3 s) while driving, the car shall stop. |
 
 ### 3.6 Simulator
 | ID | Requirement |
