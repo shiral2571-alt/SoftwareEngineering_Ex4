@@ -76,10 +76,17 @@ def main() -> None:
     logging.getLogger("werkzeug").setLevel(logging.WARNING)  # no line per request
 
     print(f"\n  The Amazing Race - web app ({backend.name})")
-    print("  Open on the phone (same WiFi as this laptop):")
-    for a in local_addresses(cfg.car.ip if args.car else None):
-        print(f"      http://{a}:{port}")
+    addrs = local_addresses(cfg.car.ip if args.car else None)
+    if addrs:
+        print("  Open on the phone (same WiFi as this laptop):")
+        print(f"      http://{addrs[0]}:{port}")
+        if len(addrs) > 1:
+            print("  Other adapters of this laptop (virtual ones such as WSL / VirtualBox won't work):")
+            for a in addrs[1:]:
+                print(f"      http://{a}:{port}")
     print(f"  On this laptop: http://localhost:{port}")
+    print("  Phone can't open it? Campus/office WiFi often blocks devices from reaching each other:")
+    print("  connect the laptop to the phone's hotspot and run this again (see README).")
     print("  Ctrl+C to quit (the car stops).\n")
     try:
         app.run(host="0.0.0.0", port=port, threaded=True, use_reloader=False)
