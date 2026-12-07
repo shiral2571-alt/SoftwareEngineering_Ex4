@@ -50,6 +50,7 @@ src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.
 src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
 src/config.py  all parameters + defaults; config.toml (repo root) overrides them
 run_video.py   stage 2 entry point: run the pipeline on recorded videos
+run_sim.py     stage 4 entry point: drive in the simulator (--runs N = benchmark on random tracks)
 src/control/ offset -> wheel/speed controller
 src/sim/     simulator adapter
 src/car/     real RC car adapter
@@ -73,6 +74,7 @@ data/        FPV input videos – not committed (use .gitignore / Git LFS)
 pip install -r requirements.txt
 python -m pytest          # run from the repo root
 python run_video.py data/4.mp4   # live overlay; --no-show for batch, --lines for debug
+python run_sim.py                # simulator live view; --runs 20 --no-show = benchmark (slow: ~20 s per run)
 ```
 - Input videos: download from the course Drive folder into `data/` (git-ignored, see `data/README.md`).
 - Real car defaults (from the course starter repo naomital/my-car-control): video
@@ -93,7 +95,8 @@ This file is the shared memory between both machines – keep it current, keep i
 - [x] Stage 2 – middle line + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output
   (`run_video.py`; numbers and known weaknesses in `docs/results.md`; mat detection is weaker than board).
 - [ ] Stage 3 – controller (P/PD on lane offset, speed depends on steering).
-- [ ] Stage 4 – simulator close to the real FPV video; controller drives laps in it.
+- [x] Stage 4 – simulator (`src/sim/`, `run_sim.py`): same camera model as the detector, bicycle-model car,
+  latency, laps/off-track scoring, random tracks. Controller passes 20/20 random board tracks at default speed.
 - [ ] Stage 5 – benchmark / tuning ("training") + testing strategy.
 - [ ] Stage 6 – smartphone web app (Start / Stop / Record, live overlay view).
 - [ ] Stage 7 – real car adapter, races, recorded demo, conclusions.
@@ -106,7 +109,10 @@ Decisions so far:
   chained; chains are scored by start near car / last line, length, solid lines half a road width to
   the sides, not lying on a solid line. Fallback = nearest solid line shifted half a road width; then hold; then lost.
 - Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
-- Control (simple for now): pure pursuit to a target point on the line, 5 h ahead on the floor; speed drops with wheel offset.
+- Control: pure pursuit from the rear axle to a point 4 h ahead on the middle line (wheelbase 1.5 h,
+  camera 1 h ahead of the axle, max wheel angle 30 deg - calibrate on the real car); speed drops in turns.
+- Simulator car defaults (to calibrate on the real car): 20 h/s at Speed 100 %, 2 frames (80 ms) latency.
+  Known limit: at Speed 90 % with 160 ms latency the controller fails - tune in stage 5.
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.

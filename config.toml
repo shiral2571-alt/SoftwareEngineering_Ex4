@@ -12,5 +12,5 @@ road_width_mat = 5.6
 [control]
 max_speed = 60.0      # % - top speed on straights
 min_speed = 30.0      # % - speed in the sharpest turns
-lookahead = 5.0       # target point distance ahead on the middle line, in h
-steer_gain = 1.5      # wheel % per degree of target angle
+lookahead = 4.0       # target point distance ahead on the middle line, in h
+steer_gain = 1.0      # multiplier on the pure-pursuit steering (1 = pure geometry)

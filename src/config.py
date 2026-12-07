@@ -74,9 +74,14 @@ class VisionConfig:
 @dataclass
 class ControlConfig:
     # Target point: this far ahead along the middle line, in camera heights (h) on the floor.
-    lookahead: float = 5.0
-    # Steering: wheel offset (in %) per degree of target angle.
-    steer_gain: float = 1.5
+    lookahead: float = 4.0
+    # Car geometry for pure pursuit (calibrate on the real car): wheelbase, camera position ahead
+    # of the rear axle, and the wheel angle at Wheel 0 % / 100 %.
+    wheelbase: float = 1.5
+    camera_ahead: float = 1.0
+    max_steer_deg: float = 30.0
+    # Extra multiplier on the pure-pursuit steering (1 = pure geometry).
+    steer_gain: float = 1.0
     # Damping on change of the target angle.
     steer_damping: float = 0.0
     max_wheel_offset: float = 50.0  # % from straight (50 = full lock)
@@ -91,9 +96,38 @@ class ControlConfig:
 
 
 @dataclass
+class SimConfig:
+    """Simulator (SRS FR-25 .. FR-28). Floor distances in camera heights (h), like the detector."""
+
+    # Rendered camera image (the real board videos are 848x478).
+    width: int = 848
+    height: int = 478
+    fps: float = 25.0
+    # Car: kinematic bicycle model.
+    wheelbase: float = 1.5  # h
+    camera_ahead: float = 1.0  # camera position ahead of the rear axle, h
+    max_steer_deg: float = 30.0  # wheel angle at Wheel 0 % / 100 %
+    max_speed: float = 20.0  # h per second at Speed 100 %
+    steer_time: float = 0.08  # seconds for the steering to follow a new command (servo lag)
+    speed_time: float = 0.3  # seconds for the speed to follow a new command (acceleration)
+    latency_frames: int = 2  # frames between a command being sent and the car reacting (WiFi)
+    # Track drawing (defaults = hand-drawn board measured from the videos).
+    road_width: float = 3.0
+    dash_period: float = 1.4
+    dash_fraction: float = 0.5  # dash length / period
+    line_width: float = 0.11
+    ppu: int = 24  # track picture pixels per h
+    # Realism effects on the rendered image.
+    blur: float = 1.2  # Gaussian blur sigma in pixels (0 = off)
+    noise: float = 6.0  # image noise standard deviation (0-255)
+    brightness_jitter: float = 0.08  # random brightness change per run (fraction)
+
+
+@dataclass
 class Config:
     vision: VisionConfig = field(default_factory=VisionConfig)
     control: ControlConfig = field(default_factory=ControlConfig)
+    sim: SimConfig = field(default_factory=SimConfig)
 
 
 def _apply(obj, values: dict) -> None:

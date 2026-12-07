@@ -1,8 +1,9 @@
 """Turn the detected middle line into Wheel and Speed commands (SRS FR-11 .. FR-13).
 
-Pure-pursuit style: pick a target point on the middle line a fixed distance ahead of the car
-(measured on the floor, in camera heights h) and steer toward it. The angle is a real angle on the
-floor, thanks to the detector's bird's-eye view. The more we turn, the slower we go.
+Pure pursuit: pick a target point on the middle line a fixed distance ahead (on the floor, in camera
+heights h) and steer the wheels so the car drives a circular arc through it:
+    wheel angle = atan(2 * wheelbase * sideways / distance^2), measured from the rear axle.
+The bird's-eye view of the detector makes these real floor distances. The more we turn, the slower we go.
 
 Wheel: 0 % = full left, 50 % = straight, 100 % = full right.
 Speed: 0 % = stop, 100 % = maximum allowed. No reverse.
@@ -60,9 +61,12 @@ class Controller:
         angle = math.degrees(math.atan2(tx, max(tz, 1e-6)))
         target = lane.to_image((tx, tz))
 
+        # pure pursuit from the rear axle (the camera is camera_ahead in front of it)
+        z_axle = tz + cfg.camera_ahead
+        steer = math.degrees(math.atan(2 * cfg.wheelbase * tx / max(tx * tx + z_axle * z_axle, 1e-6)))
         d_angle = angle - self._prev_angle
         self._prev_angle = angle
-        offset = cfg.steer_gain * angle + cfg.steer_damping * d_angle
+        offset = cfg.steer_gain * steer / cfg.max_steer_deg * 50.0 + cfg.steer_damping * d_angle
         offset = float(np.clip(offset, -cfg.max_wheel_offset, cfg.max_wheel_offset))
         wheel = STRAIGHT + offset
 
