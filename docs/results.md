@@ -93,3 +93,8 @@ target point, using wheelbase and camera position) brought this to 0, with 0.08 
 oscillates and leaves the road. Tuning speed vs. latency, and calibrating the simulator's car
 (speed per %, max wheel angle, latency) on the real car, are next. The random tracks may also be
 gentler than the race track.
+
+**Searching for a lost line (FR-13):** the car was started facing 90°, −90°, 150° and 180° away
+from the road on two tracks (8 runs, 30 s each). When the line was out of view, the car searched
+(slow circle toward the side last seen), found the dashed line within 0–2 s in every run, and then
+kept driving laps (in whichever direction it found the road). Before this change the car just stopped.

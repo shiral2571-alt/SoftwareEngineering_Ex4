@@ -28,7 +28,7 @@ class SimStats:
     time: float = 0.0
     laps: int = 0
     lap_times: list[float] = field(default_factory=list)
-    progress: float = 0.0  # h driven along the track (backward counts negative)
+    progress: float = 0.0  # h driven along the track from the start (the other way counts negative)
     off_track_frames: int = 0
     first_off_time: float | None = None
     abs_offset_sum: float = 0.0
@@ -135,7 +135,7 @@ class Simulator:
             st.off_track_frames += 1
             if st.first_off_time is None:
                 st.first_off_time = st.time
-        while st.progress >= (st.laps + 1) * tr.length:
+        while abs(st.progress) >= (st.laps + 1) * tr.length:  # a lap in either direction counts
             st.laps += 1
             st.lap_times.append(st.time - sum(st.lap_times))
 

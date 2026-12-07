@@ -28,6 +28,7 @@ class Command:
     speed: float  # %
     target: tuple[float, float] | None = None  # target point in image pixels (for the overlay)
     angle_deg: float = 0.0  # angle on the floor from straight ahead to the target, + = right
+    note: str = ""  # shown on the overlay, e.g. "SEARCHING"
 
 
 def target_point(path: list[tuple[float, float]], origin: tuple[float, float], distance: float):
@@ -44,17 +45,23 @@ class Controller:
         self.cfg = cfg
         self._prev_angle = 0.0
         self._lost_time = 0.0
+        self._last_side = 1.0  # +1 = the line was last seen to the right
 
     def reset(self) -> None:
         self._prev_angle = 0.0
         self._lost_time = 0.0
+        self._last_side = 1.0
 
     def update(self, lane: LaneResult, dt: float) -> Command:
         cfg = self.cfg
         if not lane.found:
             self._lost_time += dt
-            speed = 0.0 if self._lost_time >= cfg.stop_after_lost else cfg.lost_speed
-            return Command(wheel=STRAIGHT, speed=speed, angle_deg=0.0)
+            if self._lost_time >= cfg.search_time:
+                return Command(wheel=STRAIGHT, speed=0.0, note="LINE LOST - STOPPED")
+            wheel = STRAIGHT + self._last_side * cfg.search_wheel
+            return Command(wheel=wheel, speed=cfg.search_speed,
+                           note=f"SEARCHING {'RIGHT' if self._last_side > 0 else 'LEFT'} "
+                                f"{cfg.search_time - self._lost_time:3.1f}s")
         self._lost_time = 0.0
 
         tx, tz = target_point(lane.path_ground, (0.0, 0.0), cfg.lookahead)
@@ -69,6 +76,8 @@ class Controller:
         offset = cfg.steer_gain * steer / cfg.max_steer_deg * 50.0 + cfg.steer_damping * d_angle
         offset = float(np.clip(offset, -cfg.max_wheel_offset, cfg.max_wheel_offset))
         wheel = STRAIGHT + offset
+        if abs(offset) > 2.0:
+            self._last_side = 1.0 if offset > 0 else -1.0
 
         speed = cfg.max_speed - cfg.speed_per_wheel * abs(offset)
         speed = float(np.clip(speed, cfg.min_speed, cfg.max_speed))

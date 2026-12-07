@@ -110,6 +110,8 @@ Decisions so far:
   chained; chains are scored by start near car / last line, length, solid lines half a road width to
   the sides, not lying on a solid line. Fallback = nearest solid line shifted half a road width; then hold; then lost.
 - Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
+- Lost line (FR-13): search = slow circle toward the side the line was last seen (20 % speed, wheel 50±35 %),
+  stop after 8 s. Sim laps count in either direction (the car may come back the other way).
 - Control: pure pursuit from the rear axle to a point 4 h ahead on the middle line (wheelbase 1.5 h,
   camera 1 h ahead of the axle, max wheel angle 30 deg - calibrate on the real car); speed drops in turns.
 - Simulator car defaults (to calibrate on the real car): 20 h/s at Speed 100 %, 2 frames (80 ms) latency.

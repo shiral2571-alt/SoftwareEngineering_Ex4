@@ -89,3 +89,13 @@ def test_live_view_composes_for_any_track_shape(kind):
     assert view.shape[0] == overlay.shape[0]
     assert view.shape[1] > overlay.shape[1]
     assert compose_view(overlay, top).shape[1] <= 1600  # fits the screen
+
+
+def test_laps_count_in_either_direction():
+    s = sim("oval", latency_frames=0)
+    s.reset(start_index=0, reverse=False)
+    s.stats.progress = -s.track.length + 0.01  # nearly a full lap the other way
+    s.direction = -s.direction  # now drive that way
+    for _ in range(10):
+        s.step(50, 30)
+    assert s.stats.laps == 1

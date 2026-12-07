@@ -90,9 +90,11 @@ class ControlConfig:
     min_speed: float = 30.0
     # Slow down this much per % of wheel offset.
     speed_per_wheel: float = 0.8
-    # When the line is lost: this speed, then stop after `stop_after_lost` seconds.
-    lost_speed: float = 20.0
-    stop_after_lost: float = 1.0
+    # When the line is lost: search for it by driving slowly in a circle toward the side it was
+    # last seen on (the camera sweeps around); stop if it is still lost after `search_time` seconds.
+    search_speed: float = 20.0  # %
+    search_wheel: float = 35.0  # % from straight
+    search_time: float = 8.0  # s (about one full circle at the defaults)
 
 
 @dataclass

@@ -12,7 +12,7 @@ Examples:
 Keys in the window:
     M = switch between AUTO (the algorithm drives) and MANUAL (you drive)
     Manual driving: A/D or Left/Right = steer, W/S or Up/Down = faster/slower, Space = stop
-    R = restart at a random place,  P = pause,  L = bird's-eye mini-map,  Q / Esc = quit
+    R = restart at a random place,  P = pause,  L = bird's-eye mini-map,  H = key legend,  Q / Esc = quit
 """
 
 from __future__ import annotations
@@ -35,10 +35,41 @@ from src.sim.track import Track
 WINDOW = "Simulator - The Amazing Race (Q to quit)"
 
 
-def compose_view(overlay: np.ndarray, top: np.ndarray, max_width: int = 1600) -> np.ndarray:
-    """FPV overlay on the left, top map on the right (scaled to the same height)."""
+LEGEND = [
+    "M   auto / manual",
+    "A D  or  <- ->   steer",
+    "W S  or  up/down  speed",
+    "Space   stop",
+    "R   restart   P   pause",
+    "L   mini-map  H   help",
+    "Q   quit",
+]
+
+
+def draw_legend(img: np.ndarray, manual: bool) -> None:
+    """Key legend in the bottom-left corner of the map panel."""
+    h, w = img.shape[:2]
+    s = max(0.6, h / 520)
+    lh = int(26 * s)
+    box_h, box_w = lh * (len(LEGEND) + 1) + 8, int(260 * s)
+    y0 = h - box_h - 8
+    roi = img[y0:y0 + box_h, 8:8 + box_w]
+    roi[:] = (0.35 * roi).astype(np.uint8)
+    title = "MANUAL - you drive" if manual else "AUTO - algorithm drives"
+    cv2.putText(img, title, (16, y0 + lh), cv2.FONT_HERSHEY_SIMPLEX, 0.6 * s,
+                (0, 200, 255) if manual else (0, 220, 0), max(1, int(2 * s)), cv2.LINE_AA)
+    for k, line in enumerate(LEGEND):
+        cv2.putText(img, line, (16, y0 + lh * (k + 2)), cv2.FONT_HERSHEY_SIMPLEX, 0.55 * s,
+                    (255, 255, 255), 1, cv2.LINE_AA)
+
+
+def compose_view(overlay: np.ndarray, top: np.ndarray, max_width: int = 1600, legend: bool = False,
+                 manual: bool = False) -> np.ndarray:
+    """FPV overlay on the left, top map on the right (scaled to the same height), optional key legend."""
     h = overlay.shape[0]
     top = cv2.resize(top, (max(1, int(round(top.shape[1] * h / top.shape[0]))), h))
+    if legend:
+        draw_legend(top, manual)
     view = np.hstack([overlay, top])
     if view.shape[1] > max_width:
         view = cv2.resize(view, (max_width, int(max_width * view.shape[0] / view.shape[1])))
@@ -58,7 +89,7 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
     out_dir = new_run_dir(args.out, f"sim_{track_kind.replace(':', '-')}_{style}_s{seed}") if record else None
     rec = Recorder(out_dir, cfg.sim.fps, (cfg.sim.width, cfg.sim.height), save_original=True) if record else None
     modes, times, trail = Counter(), [], []
-    show_lines, wall0 = args.lines, time.perf_counter()
+    show_lines, show_help, wall0 = args.lines, True, time.perf_counter()
     try:
         for i in range(frames):
             image = sim.render()
@@ -77,7 +108,7 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
                 break
             if show:
                 top = sim.top_view(size=res.overlay.shape[0], trail=trail[-400:])
-                cv2.imshow(WINDOW, compose_view(res.overlay, top))
+                cv2.imshow(WINDOW, compose_view(res.overlay, top, legend=show_help, manual=manual))
                 wait = max(1, int((wall0 + (i + 1) * dt - time.perf_counter()) * 1000))  # real time
                 key = cv2.waitKeyEx(wait)
                 ch = chr(key & 0xFF).lower() if 0 <= key < 256 else ""
@@ -91,6 +122,8 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
                     driver.speed = res.command.speed  # keep going at the current speed
                 elif ch == "l":
                     show_lines = not show_lines
+                elif ch == "h":
+                    show_help = not show_help
                 elif ch == "r":
                     sim.reset()
                     pipe.reset()

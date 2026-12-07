@@ -80,6 +80,8 @@ def draw_overlay(
     _text(img, status, (int(15 * s), int(115 * s)), 0.6 * s, MODE_COLORS.get(lane.mode, WHITE), max(1, t - 1))
     if extra:
         _text(img, extra, (int(15 * s), int(145 * s)), 0.55 * s, WHITE, max(1, t - 1))
+    if cmd.note:
+        _text(img, cmd.note, (int(15 * s), int(180 * s)), 0.8 * s, RED, t)
 
     # wheel gauge: horizontal bar at the bottom, 0 % left .. 100 % right
     bw, bh = int(300 * s), int(16 * s)

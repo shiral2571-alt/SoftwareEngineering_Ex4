@@ -131,7 +131,8 @@ python run_sim.py --runs 20 --no-show       # benchmark: 20 random tracks, rando
 
 Keys (video): `Q` quit, `Space` pause, `L` toggle the mini-map.
 Keys (simulator): `M` switch AUTO / MANUAL, then `A`/`D` or ←/→ steer, `W`/`S` or ↑/↓ faster/slower,
-`Space` stop; `R` restart at a random place, `P` pause, `L` mini-map, `Q` quit. In manual mode the
+`Space` stop; `R` restart at a random place, `P` pause, `L` mini-map, `H` key legend, `Q` quit
+(the legend is shown on the map by default). In manual mode the
 yellow line and target still show what the algorithm sees. Manual driving is only for trying the
 simulator; races are always autonomous. Every run is saved to
 `recordings/<date-time>_<video>/`: `overlay.mp4`, `commands.csv`
