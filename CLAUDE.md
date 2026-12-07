@@ -99,6 +99,11 @@ Decisions so far:
   model + perspective projection to a low FPV camera). Rationale in `docs/simulator_review.md`.
 - Requirement IDs (FR-x / NFR-x) live in `docs/SRS.md`; reference them in tests and results.
 
-Sample videos (course Drive, in `data/`): 3 × 1920x1080 @ ~25 fps, 28–36 s. Track = printed road
-mat: dark asphalt, white dashed center line, solid white edges; red/white curbs, green grass and
-yellow paint are decorations, not lane lines. Camera is very low; horizon near mid-image.
+Sample videos (course Drive, in `data/`, not committed). **Two track kinds; the race may use either:**
+- Printed road mat: `2026110811*.mp4`, 1920x1080 @ 25 fps. Dark asphalt, **white** dashed center +
+  solid white edges; red/white curbs, green grass, yellow paint are decorations, not lane lines.
+- Hand-drawn board: `4.mp4`–`8.mp4`, 848x478 @ 25 fps. White board on grey floor, **black marker**
+  dashed center + solid edges; board edge vs floor is a distractor.
+- `demo1.mp4`, `demo2.mp4`: third-person phone videos of autonomous runs (reference, not FPV input).
+- Camera is very low; horizon near mid-image. Resolutions differ, so never hard-code pixel sizes.
+- Lane detection must not assume a line color (white-on-dark vs black-on-white): SRS FR-8a/8b.

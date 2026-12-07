@@ -5,20 +5,22 @@
 
 ## 1. What "close to the real car" means
 
-From the course sample videos (`data/`, 1920×1080, ~25 fps):
+From the course sample videos (`data/`). The race track is either a printed mat or a track
+hand-drawn with black marker on a white board, so the simulator must reproduce **both**:
 
 | Aspect | Real car |
 |---|---|
 | Camera | A few cm above the floor, wide lens, slight downward tilt; horizon near mid-image |
-| Track look | Printed road mat: dark blue/grey asphalt, white dashed center line, solid white edges, red/white curbs, green "grass" and yellow paint decorations |
-| Background | Room: people, walls, ceiling lights (upper half of the image) |
+| Track look (mat) | Printed road mat: dark blue/grey asphalt, white dashed center line, solid white edges, red/white curbs, green "grass" and yellow paint decorations (1920×1080 videos) |
+| Track look (board) | White board/paper on a grey floor, black marker lines: dashed center, solid edges; uneven hand-drawn lines, visible board edge, slight curling (848×478 videos) |
+| Background | Room: people, feet, tables, walls, ceiling lights (upper half of the image) |
 | Image quality | Motion blur, compression artifacts, auto-exposure changes |
 | Vehicle | Toy car with front-wheel steering (car-like, not a differential-drive robot), few fixed steering/throttle steps |
 | Control link | WiFi: some latency on both video and commands |
 
 ## 2. Selection criteria
 
-1. **Visual similarity**: can it look like *our* track mat from *our* camera position?
+1. **Visual similarity**: can it look like *our* tracks (printed mat and hand-drawn board) from *our* camera position?
 2. **Vehicle similarity**: car-like steering at RC scale and speed.
 3. **Custom tracks**: can we load a different / changed track easily? (the race track may change)
 4. **Integration**: Python API, step-by-step control, easy to plug into our frame-source / command-sink interfaces.
@@ -104,8 +106,11 @@ Scores 1 (poor) – 3 (good).
 ## 5. Decision
 
 We build a **custom lightweight simulator** in Python + OpenCV (`src/sim/`):
-- It is the only option that can look like **our** track from **our** camera, which is what the
+- It is the only option that can look like **our** tracks from **our** camera, which is what the
   assignment asks for ("as close as possible to the physical video").
+- A hand-drawn track is just black lines on a white image, so the simulator can **generate new random
+  tracks** in that style. This directly covers "the track may change": we can test the controller on
+  layouts it has never seen.
 - It runs in the same process and language as the vision and control code, so the full pipeline
   (detection → control → overlay → recording) runs unchanged on simulated frames.
 - It gives us ground truth (true lane position, laps, departures) for the benchmark and for

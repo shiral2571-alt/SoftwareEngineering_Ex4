@@ -19,15 +19,27 @@ leaving the lane**.
 
 ### What the car sees
 
-Sample videos from the course (`data/`, not committed) are 1920×1080 at ~25 fps, 28–36 s long.
-The track is a printed **road play-mat** on the floor:
+Sample videos from the course (`data/`, not committed) show **two kinds of track**, and the race may
+use either (there are not enough printed mats for every group):
 
-- dark blue/grey asphalt, **white dashed center line**, **solid white edge lines**;
-- decorations that are *not* lane markings: red/white curbs, green "grass" shapes,
-  yellow road paint, crossings;
+| | Printed road mat | Hand-drawn board |
+|---|---|---|
+| Surface | dark blue/grey "asphalt" | white board / paper on a grey floor |
+| Lane lines | **white**: dashed center, solid edges | **black marker**: dashed center, solid edges |
+| Distractors | red/white curbs, green "grass", yellow paint, crossings | edge of the board vs. the floor, board curling, uneven hand-drawn lines |
+| Sample FPV videos | 3 videos, 1920×1080 @ 25 fps, 28–36 s | `4.mp4`–`8.mp4`, 848×478 @ 25 fps, 24–60 s |
+
+Common to both:
 - the camera sits a few cm above the floor with a wide lens, so the horizon is at about the middle
-  of the image and the upper half is room clutter (people, walls, ceiling lights);
-- motion blur, lighting changes and WiFi compression artifacts.
+  of the image and the upper half is room clutter (people, feet, tables, ceiling lights);
+- motion blur, lighting changes and WiFi compression artifacts;
+- frame size differs between recordings, so processing must not depend on resolution.
+
+`demo1.mp4` and `demo2.mp4` are third-person phone videos of a car driving autonomously on each
+track type (reference only, not FPV input).
+
+**So the lane detector must not assume a line color.** It must find thin, high-contrast lines on
+either a dark or a light surface.
 
 ### The loop
 

@@ -69,8 +69,9 @@ frame-source and command-sink interfaces.
   16-byte UDP drive packets on `172.16.11.1:23458` (byte 9 steering, byte 10 throttle,
   `0x80` = center/stop, byte 14 = XOR checksum of bytes 9, 10, 11).
 - A smartphone browser on the same network as the laptop.
-- The track: a printed road mat with white lane lines and colorful non-lane decorations,
-  indoors, under changing light.
+- The track, indoors under changing light, is one of two kinds:
+  (a) a printed road mat: dark surface, white lane lines, colorful non-lane decorations;
+  (b) a hand-drawn track: white board/paper with black marker lines, on a grey floor.
 
 ### 2.4 Constraints
 - C-1: No human in the loop during a race.
@@ -80,13 +81,14 @@ frame-source and command-sink interfaces.
 - C-5: The track layout may change; no hard-coded track geometry.
 
 ### 2.5 Assumptions and dependencies
-- A-1: Sample videos are 1920×1080 at ~25 fps. The live RTSP stream's resolution and frame
-  rate may differ; to be measured when we get the car.
+- A-1: Sample FPV videos are 1920×1080 (mat) and 848×478 (drawn board), all at ~25 fps.
+  The live RTSP stream's resolution and frame rate may differ again; to be measured when we get the car.
 - A-2: The car's packet format and steering/throttle ranges match the starter repo;
   to be verified and calibrated on our car.
 - A-3: The laptop can keep a stable WiFi link to the car within the track area.
-- A-4: The lane is bounded by white lines (solid edges and/or dashed center line). If a race
-  track uses different markings, the color thresholds are configurable.
+- A-4: The road is marked by thin lines that contrast with the surface: solid edge lines and a
+  dashed center line. Lines may be **white on dark** (mat) or **black on white** (drawn board);
+  hand-drawn lines may be uneven in width and shape.
 
 ---
 
@@ -106,7 +108,9 @@ frame-source and command-sink interfaces.
 | ID | Requirement |
 |---|---|
 | FR-7 | For each frame, the system shall estimate the lane center (middle line) in the lower part of the image (the road area). |
-| FR-8 | Lane detection shall ignore non-lane decorations (curbs, grass, yellow paint, background above the horizon) as much as possible. |
+| FR-8 | Lane detection shall ignore non-lane features as much as possible: mat decorations (curbs, grass, yellow paint), the edge of a drawn board against the floor, and the background above the horizon. |
+| FR-8a | Lane detection shall work on both track kinds (white-on-dark and black-on-white lines) without code changes, either by detecting the line polarity automatically or by a one-word config setting (`mat` / `board` / `auto`). |
+| FR-8b | Lane detection shall work at any input resolution (it processes a resized working copy of each frame). |
 | FR-9 | The detector shall output a confidence value, and report "lane lost" when no reliable lane is found. |
 | FR-10 | When only one lane boundary is visible, the detector shall estimate the center from that boundary and the expected lane width. |
 
@@ -141,7 +145,8 @@ frame-source and command-sink interfaces.
 |---|---|
 | FR-25 | The simulator shall render FPV frames from a camera position and angle similar to the real car (low, wide lens, horizon near mid-image). |
 | FR-26 | The simulator shall move the car using a simple vehicle model (steering angle + speed), with a steering range and top speed calibrated to the real car. |
-| FR-27 | The simulator shall support more than one track layout, including the course track, and report lap times and lane departures. |
+| FR-27 | The simulator shall support more than one track layout and both track looks (printed mat, hand-drawn board), and report lap times and lane departures. |
+| FR-27a | The simulator shall be able to generate new random hand-drawn-style tracks (closed loop, black lines on white), for testing on layouts the controller has never seen. |
 | FR-28 | The simulator shall optionally add realism effects: motion blur, noise, brightness changes, latency. |
 
 ### 3.7 Benchmark and tuning
@@ -180,7 +185,7 @@ frame-source and command-sink interfaces.
 | NFR-9 | Laps completed in 1 minute on the course track, without leaving the lane | ≥ 1 (pass); maximize |
 | NFR-10 | Fraction of frames with the car inside the lane (simulator / race) | 100 % in a valid race |
 | NFR-11 | Mean absolute lane-center offset (normalized by lane width) | as low as possible; reported per run |
-| NFR-12 | Detection rate on the real sample videos (frames with confident lane) | ≥ 90 % |
+| NFR-12 | Detection rate on the real sample videos (frames with confident lane), reported separately for mat and drawn-board videos | ≥ 90 % on each |
 | NFR-13 | Processing FPS and latency | reported per run |
 
 ### 4.5 Maintainability and portability
@@ -229,5 +234,7 @@ frame-source and command-sink interfaces.
 ## 7. Open questions
 - Real RTSP resolution/frame rate and latency (A-1).
 - Exact steering range and throttle-to-speed relation of our car (A-2).
-- Race-day track: same mat or a different layout/markings? (C-5, A-4)
+- Race-day track: printed mat or hand-drawn board, and which layout? (C-5, A-4)
+- Must the car stay in **one lane** (between an edge line and the dashed center line), or anywhere
+  between the two edge lines? Which direction around the track?
 - How laps are counted during the race (by staff, or should we detect the start line?).
