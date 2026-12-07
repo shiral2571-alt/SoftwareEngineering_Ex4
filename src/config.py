@@ -126,10 +126,43 @@ class SimConfig:
 
 
 @dataclass
+class CarConfig:
+    """The real RC car (SRS 5.1). Defaults from the course starter repo (naomital/my-car-control);
+    the byte ranges must be calibrated on your own car with `python check_car.py`."""
+
+    ip: str = "172.16.11.1"
+    control_port: int = 23458
+    video_url: str = "rtsp://172.16.11.1/live/ch00_1"
+    rtsp_transport: str = ""  # "" = FFmpeg default, or "udp" / "tcp" if the stream is unreliable
+    # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
+    base_packet: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
+    steering_byte: int = 9
+    throttle_byte: int = 10
+    checksum_byte: int = 14
+    checksum_inputs: tuple = (9, 10, 11)  # the checksum is the XOR of these bytes
+    # Calibration: steering byte at Wheel 0 % (full left) / 50 % / 100 % (full right).
+    # If the car turns the wrong way, swap steer_left and steer_right.
+    steer_left: int = 0x40
+    steer_center: int = 0x80
+    steer_right: int = 0xC0
+    # Throttle byte when stopped, at the smallest Speed that moves the car, and at Speed 100 %.
+    # Values below throttle_stop drive backward on the starter car; we never send those (no reverse).
+    throttle_stop: int = 0x80
+    throttle_min: int = 0x84
+    throttle_full: int = 0xA0
+    # Sending: commands are re-sent at this rate (the car stops itself if it hears nothing).
+    send_hz: float = 25.0
+    # Safety (NFR-4): stop the car if the control loop sends no new command / gets no video for this long.
+    command_timeout: float = 0.5
+    video_timeout: float = 0.5
+
+
+@dataclass
 class Config:
     vision: VisionConfig = field(default_factory=VisionConfig)
     control: ControlConfig = field(default_factory=ControlConfig)
     sim: SimConfig = field(default_factory=SimConfig)
+    car: CarConfig = field(default_factory=CarConfig)
 
 
 def _apply(obj, values: dict) -> None:

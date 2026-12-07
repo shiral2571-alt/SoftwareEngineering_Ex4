@@ -4,7 +4,7 @@ Software Engineering course, Ex4. A small RC car with a WiFi camera on its roof 
 around a track: **no human in the loop**. Our computer watches the camera feed, finds the lane,
 and sends steering and speed commands in real time.
 
-> Status: Stage 4 (simulator: the controller drives laps in a simulated FPV world). See [CLAUDE.md](CLAUDE.md#status--decisions)
+> Status: Stage 7 started: car adapter and connection check, ready for the real car. See [CLAUDE.md](CLAUDE.md#status--decisions)
 > for the live progress checklist.
 
 ## The problem
@@ -96,7 +96,7 @@ src/core/    frame sources, pipeline (one loop step), recorder (videos + CSV)
 src/config.py  all parameters with defaults; config.toml overrides them
 src/control/ lane position -> wheel/speed controller
 src/sim/     simulator: tracks (track.py), car + FPV camera + scoring (simulator.py)
-src/car/     real RC car adapter (RTSP video, UDP commands)
+src/car/     real car: protocol.py (UDP packets), video.py (newest-frame RTSP), link.py (safe sender)
 src/webapp/  smartphone web UI
 tests/       pytest tests
 data/        FPV input videos (download yourself, not committed)
@@ -139,6 +139,38 @@ simulator; races are always autonomous. Every run is saved to
 (`time,frame,wheel,speed`, one row per frame) and `summary.json` (detection rate, ms per frame,
 path of the input video). The input video is not copied: it is already in `data/`.
 Parameters are in `config.toml`.
+
+## The real car
+
+```
+  car (camera + WiFi)  -- RTSP video -->  laptop: detection + control (+ web app, next stage)
+         ^                                   |                 ^
+         +---------- UDP commands -----------+                 | HTTP
+                                                       phone browser (Start / Stop / view)
+```
+
+1. Turn the car on and connect the laptop to the car's WiFi network (e.g. `FPV-XXXX`).
+   The laptop has no internet while connected; install everything before.
+2. `python check_car.py`: network, video (resolution, frame rate, gaps), a snapshot, and safe
+   "stop" commands. Then, once:
+   - `python check_car.py --steer-test`: **car lifted**, checks left/right; swap `steer_left` /
+     `steer_right` in `config.toml` if reversed.
+   - `python check_car.py --drive-test 30`: short push forward; tune `throttle_min` / `throttle_full`.
+   - `python check_car.py --latency`: camera pointed at the laptop screen, measures the video delay.
+   - `python check_car.py --view`: live camera with detection; the car does not move.
+3. `python run_car.py --max-speed 40`: autonomous driving. **Starts stopped**; `Space` start/stop,
+   `Q` stop and quit. Everything is recorded to `recordings/`.
+
+Do not run the manufacturer's phone app at the same time. Rehearse without a car:
+`python check_car.py --video data/4.mp4`, `python run_car.py --video data/4.mp4`.
+
+**Phone (next stage):** the web app runs on the laptop. Easiest: connect the phone to the car's WiFi too
+and open `http://<laptop address>:5000`. Fallbacks: USB tethering phone-laptop, or a second WiFi
+adapter on the laptop.
+
+**Safety:** the car stops on Space / Q, when the program ends or crashes, when the video freezes
+for 0.5 s, and when the control loop stops sending commands for 0.5 s (watchdog). It never reverses
+and never goes above the speed limit.
 
 ## Credits
 

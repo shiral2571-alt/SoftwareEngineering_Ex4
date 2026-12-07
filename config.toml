@@ -14,3 +14,13 @@ max_speed = 60.0      # % - top speed on straights
 min_speed = 30.0      # % - speed in the sharpest turns
 lookahead = 4.0       # target point distance ahead on the middle line, in h
 steer_gain = 1.0      # multiplier on the pure-pursuit steering (1 = pure geometry)
+
+[car]
+# The real car. Defaults come from the course starter repo; calibrate with `python check_car.py`.
+ip = "172.16.11.1"
+control_port = 23458
+video_url = "rtsp://172.16.11.1/live/ch00_1"
+steer_left = 0x40     # steering byte at Wheel 0 % (full left); swap with steer_right if reversed
+steer_right = 0xC0    # steering byte at Wheel 100 % (full right)
+throttle_min = 0x84   # throttle byte at the smallest speed that moves the car
+throttle_full = 0xA0  # throttle byte at Speed 100 %
