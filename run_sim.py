@@ -30,6 +30,16 @@ from src.sim.track import Track
 WINDOW = "Simulator - The Amazing Race (Q to quit)"
 
 
+def compose_view(overlay: np.ndarray, top: np.ndarray, max_width: int = 1600) -> np.ndarray:
+    """FPV overlay on the left, top map on the right (scaled to the same height)."""
+    h = overlay.shape[0]
+    top = cv2.resize(top, (max(1, int(round(top.shape[1] * h / top.shape[0]))), h))
+    view = np.hstack([overlay, top])
+    if view.shape[1] > max_width:
+        view = cv2.resize(view, (max_width, int(max_width * view.shape[0] / view.shape[1])))
+    return view
+
+
 def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, record: bool) -> dict:
     road = cfg.vision.road_width_board if style == "board" else cfg.vision.road_width_mat
     track = Track.make(track_kind, style=style, road_width=road)
@@ -58,10 +68,7 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
                 break
             if show:
                 top = sim.top_view(size=res.overlay.shape[0], trail=trail[-400:])
-                view = np.hstack([res.overlay, top])
-                if view.shape[1] > 1600:
-                    view = cv2.resize(view, (1600, int(1600 * view.shape[0] / view.shape[1])))
-                cv2.imshow(WINDOW, view)
+                cv2.imshow(WINDOW, compose_view(res.overlay, top))
                 wait = max(1, int((wall0 + (i + 1) * dt - time.perf_counter()) * 1000))  # real time
                 key = cv2.waitKey(wait) & 0xFF
                 if key in (ord("q"), 27):

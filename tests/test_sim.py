@@ -75,3 +75,17 @@ def test_pipeline_drives_a_lap_on_the_oval():
             break
     assert s.stats.laps >= 1
     assert s.stats.off_track_frames == 0
+
+
+@pytest.mark.parametrize("kind", ["oval", "course", "random:3"])
+def test_live_view_composes_for_any_track_shape(kind):
+    """The live window joins the FPV overlay and the top map side by side (heights must match)."""
+    from run_sim import compose_view
+
+    s = Simulator(Track.make(kind), SimConfig(noise=0), VisionConfig(), seed=0)
+    overlay = s.render()
+    top = s.top_view(size=overlay.shape[0], trail=[s.center, s.center + 1])
+    view = compose_view(overlay, top, max_width=10_000)
+    assert view.shape[0] == overlay.shape[0]
+    assert view.shape[1] > overlay.shape[1]
+    assert compose_view(overlay, top).shape[1] <= 1600  # fits the screen
