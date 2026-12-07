@@ -5,10 +5,14 @@ the simulated car moves. Like a real race: 60 seconds, count laps, the car must 
 
 Examples:
     python run_sim.py                          # course track, live view
+    python run_sim.py --manual                 # drive it yourself with the keyboard
     python run_sim.py --track random:7 --style mat
     python run_sim.py --runs 20 --no-show      # benchmark: 20 random tracks and start points
 
-Keys in the window:  Q / Esc = quit,  Space = pause,  L = bird's-eye mini-map.
+Keys in the window:
+    M = switch between AUTO (the algorithm drives) and MANUAL (you drive)
+    Manual driving: A/D or Left/Right = steer, W/S or Up/Down = faster/slower, Space = stop
+    R = restart at a random place,  P = pause,  L = bird's-eye mini-map,  Q / Esc = quit
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ import cv2
 import numpy as np
 
 from src.config import load_config
+from src.control.manual import ManualDriver
 from src.core.pipeline import Pipeline
 from src.core.recorder import Recorder, new_run_dir
 from src.sim.simulator import Simulator
@@ -47,7 +52,9 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
     sim.reset()  # random place on the track, random direction (SRS FR-10a)
     pipe = Pipeline(cfg)
     dt = 1.0 / cfg.sim.fps
-    frames = int(args.duration * cfg.sim.fps)
+    duration = args.duration if args.duration is not None else (1e9 if args.manual else 60.0)
+    frames = int(min(duration * cfg.sim.fps, 2**31))
+    manual, driver = args.manual and show, ManualDriver()
     out_dir = new_run_dir(args.out, f"sim_{track_kind.replace(':', '-')}_{style}_s{seed}") if record else None
     rec = Recorder(out_dir, cfg.sim.fps, (cfg.sim.width, cfg.sim.height), save_original=True) if record else None
     modes, times, trail = Counter(), [], []
@@ -55,9 +62,11 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
     try:
         for i in range(frames):
             image = sim.render()
+            mode = "MANUAL (M = auto)" if manual else "AUTO (M = drive yourself)"
             res = pipe.step(image, dt, fps=None if not times else 1000 / np.mean(times[-25:]),
-                            extra=f"sim {track_kind} {style}  t={sim.stats.time:4.1f}s  laps={sim.stats.laps}",
-                            show_lines=show_lines)
+                            extra=f"{mode}   t={sim.stats.time:4.1f}s  laps={sim.stats.laps}"
+                                  + ("  OFF ROAD" if sim.off_track else ""),
+                            show_lines=show_lines, override=driver.command(dt) if manual else None)
             times.append(res.process_ms)
             modes[res.lane.mode] += 1
             if rec:
@@ -70,14 +79,26 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
                 top = sim.top_view(size=res.overlay.shape[0], trail=trail[-400:])
                 cv2.imshow(WINDOW, compose_view(res.overlay, top))
                 wait = max(1, int((wall0 + (i + 1) * dt - time.perf_counter()) * 1000))  # real time
-                key = cv2.waitKey(wait) & 0xFF
-                if key in (ord("q"), 27):
+                key = cv2.waitKeyEx(wait)
+                ch = chr(key & 0xFF).lower() if 0 <= key < 256 else ""
+                if ch == "q" or key == 27:
                     break
-                if key == ord("l"):
+                if manual and driver.handle_key(key):
+                    pass
+                elif ch == "m":
+                    manual = not manual
+                    driver = ManualDriver()
+                    driver.speed = res.command.speed  # keep going at the current speed
+                elif ch == "l":
                     show_lines = not show_lines
-                if key == ord(" "):
+                elif ch == "r":
+                    sim.reset()
+                    pipe.reset()
+                    trail.clear()
+                    driver = ManualDriver()
+                elif ch == "p":
                     t0 = time.perf_counter()
-                    while (cv2.waitKey(50) & 0xFF) not in (ord(" "), ord("q"), 27):
+                    while chr(cv2.waitKey(50) & 0xFF).lower() not in ("p", "q"):
                         pass
                     wall0 += time.perf_counter() - t0
     finally:
@@ -102,7 +123,8 @@ def main() -> None:
     ap.add_argument("--track", default="course", help="oval | course | random:<seed> (default: course)")
     ap.add_argument("--style", default="board", choices=["board", "mat"])
     ap.add_argument("--seed", type=int, default=0, help="start point, lighting and noise")
-    ap.add_argument("--duration", type=float, default=60.0, help="seconds (default: 60, like the race)")
+    ap.add_argument("--duration", type=float, help="seconds (default: 60 like the race; no limit with --manual)")
+    ap.add_argument("--manual", action="store_true", help="start in manual mode: drive with the keyboard")
     ap.add_argument("--runs", type=int, default=0, help="benchmark: this many random tracks/starts, headless")
     ap.add_argument("--config", help="config TOML file (default: config.toml)")
     ap.add_argument("--out", default="recordings")

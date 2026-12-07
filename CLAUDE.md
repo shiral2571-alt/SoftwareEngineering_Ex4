@@ -50,7 +50,8 @@ src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.
 src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
 src/config.py  all parameters + defaults; config.toml (repo root) overrides them
 run_video.py   stage 2 entry point: run the pipeline on recorded videos
-run_sim.py     stage 4 entry point: drive in the simulator (--runs N = benchmark on random tracks)
+run_sim.py     stage 4 entry point: drive in the simulator (--runs N = benchmark on random tracks,
+               --manual / M key = keyboard driving via src/control/manual.py; testing only, never in a race)
 src/control/ offset -> wheel/speed controller
 src/sim/     simulator adapter
 src/car/     real RC car adapter

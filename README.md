@@ -124,11 +124,16 @@ Simulator (same pipeline, simulated car):
 
 ```bash
 python run_sim.py                           # 60 s race on the "course" track, live view + top map
+python run_sim.py --manual                  # drive it yourself with the keyboard (no time limit)
 python run_sim.py --track random:7 --style mat
 python run_sim.py --runs 20 --no-show       # benchmark: 20 random tracks, random start points
 ```
 
-Keys: `Q` quit, `Space` pause, `L` toggle the mini-map. Every run is saved to
+Keys (video): `Q` quit, `Space` pause, `L` toggle the mini-map.
+Keys (simulator): `M` switch AUTO / MANUAL, then `A`/`D` or ←/→ steer, `W`/`S` or ↑/↓ faster/slower,
+`Space` stop; `R` restart at a random place, `P` pause, `L` mini-map, `Q` quit. In manual mode the
+yellow line and target still show what the algorithm sees. Manual driving is only for trying the
+simulator; races are always autonomous. Every run is saved to
 `recordings/<date-time>_<video>/`: `overlay.mp4`, `commands.csv`
 (`time,frame,wheel,speed`, one row per frame) and `summary.json` (detection rate, ms per frame,
 path of the input video). The input video is not copied: it is already in `data/`.

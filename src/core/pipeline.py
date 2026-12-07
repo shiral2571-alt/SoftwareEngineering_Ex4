@@ -22,6 +22,7 @@ class StepResult:
     command: Command
     overlay: np.ndarray
     process_ms: float  # detection + control + overlay time
+    suggested: Command | None = None  # the controller's command (differs from `command` when overridden)
 
 
 class Pipeline:
@@ -35,9 +36,14 @@ class Pipeline:
         self.controller.reset()
 
     def step(self, image: np.ndarray, dt: float, fps: float | None = None, extra: str | None = None,
-             show_lines: bool = False) -> StepResult:
+             show_lines: bool = False, override: Command | None = None) -> StepResult:
+        """One loop step. `override` (e.g. manual driving) replaces the controller's command;
+        the algorithm still runs, so `suggested` shows what it would have done."""
         t0 = time.perf_counter()
         lane = self.detector.detect(image)
-        cmd = self.controller.update(lane, dt)
+        suggested = self.controller.update(lane, dt)
+        cmd = override if override is not None else suggested
+        if override is not None and cmd.target is None:
+            cmd.target = suggested.target
         overlay = draw_overlay(image, lane, cmd, fps=fps, extra=extra, show_lines=show_lines)
-        return StepResult(lane, cmd, overlay, (time.perf_counter() - t0) * 1000)
+        return StepResult(lane, cmd, overlay, (time.perf_counter() - t0) * 1000, suggested)
