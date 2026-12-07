@@ -41,12 +41,24 @@ def test_commands_stay_in_range():
         assert cfg.min_speed <= cmd.speed <= cfg.max_speed
 
 
-def test_lost_line_slows_then_stops():
-    ctl = Controller(ControlConfig(lost_speed=20, stop_after_lost=0.2))
+def test_lost_line_searches_toward_last_side_then_stops():
+    ctl = Controller(ControlConfig(search_speed=20, search_wheel=35, search_time=0.25))
+    ctl.update(lane_to(-1.0), 0.04)  # line was last seen on the left
     first = ctl.update(lost_lane(), 0.1)
-    assert first.speed == 20 and first.wheel == STRAIGHT
+    assert first.speed == 20 and first.wheel == STRAIGHT - 35
+    assert "SEARCHING" in first.note
     ctl.update(lost_lane(), 0.1)
-    assert ctl.update(lost_lane(), 0.1).speed == 0
+    stopped = ctl.update(lost_lane(), 0.1)
+    assert stopped.speed == 0 and "STOPPED" in stopped.note
+
+
+def test_search_ends_when_the_line_is_found_again():
+    ctl = Controller(ControlConfig(search_time=0.2))
+    ctl.update(lost_lane(), 0.1)
+    ctl.update(lost_lane(), 0.15)
+    back = ctl.update(lane_to(0.0), 0.04)
+    assert back.speed > 0 and back.note == ""
+    assert ctl.update(lost_lane(), 0.1).speed > 0  # the search timer started again
 
 
 def test_target_point_picks_first_point_far_enough():

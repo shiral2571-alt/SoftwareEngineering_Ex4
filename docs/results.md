@@ -66,3 +66,35 @@ needed for 25 fps video.
 **Next improvements (stages 3–5):** done in v2: bird's-eye view and the solid-lines-on-both-sides check.
 Still open: tuning against ground truth from the simulator; and a hand-labelled set of
 frames to measure *correct* detection, not just *found*.
+
+## Stage 4 – simulator
+
+Command: `python run_sim.py --runs 20 --no-show` (each run = a 60 s race on a new random track,
+random start point and direction, board style). Pass = at least 1 lap and never off the road.
+
+The simulator renders the FPV image with the **same camera model** as the detector (horizon 0.5,
+focal 0.6, camera 1 h above the floor), on a top-down picture of a hand-drawn board on a wooden floor
+(or a mat), with blur, noise and brightness changes. The car is a bicycle model with steering lag,
+acceleration lag and 80 ms command latency. The simulator knows the true track, so it measures laps,
+lap times, the distance from the middle line, and leaving the road.
+
+| Setup | Passed | Laps / minute | Mean distance from middle line |
+|---|---|---|---|
+| Board, 20 random tracks, default speed (60 %) | **20 / 20** | 6.0 (min 5) | 0.07–0.14 h |
+| Mat, 8 random tracks | **8 / 8** | 5.9 | – |
+| "course" track (like demo2), 60 s | pass | 5 laps, ~10.3 s each | 0.08 h |
+| Board, **speed 90 % + 160 ms latency** | **0 / 8** | 3.5 | 1.3–3.2 h (off the road) |
+
+**Controller change:** the first controller (wheel % proportional to the target angle) cut corners
+and left the road for 126 of 1500 frames on "course". Pure pursuit (steer along the circle through the
+target point, using wheelbase and camera position) brought this to 0, with 0.08 h mean distance.
+
+**Limits / next (stage 5):** the default speed is safe; at high speed with more latency the car
+oscillates and leaves the road. Tuning speed vs. latency, and calibrating the simulator's car
+(speed per %, max wheel angle, latency) on the real car, are next. The random tracks may also be
+gentler than the race track.
+
+**Searching for a lost line (FR-13):** the car was started facing 90°, −90°, 150° and 180° away
+from the road on two tracks (8 runs, 30 s each). When the line was out of view, the car searched
+(slow circle toward the side last seen), found the dashed line within 0–2 s in every run, and then
+kept driving laps (in whichever direction it found the road). Before this change the car just stopped.
