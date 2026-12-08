@@ -85,7 +85,8 @@ The same code runs on a recorded video, in the simulator, and on the real car; o
 | 3 | Technical review of related simulators | [docs/simulator_review.md](docs/simulator_review.md) |
 | 6 | Overlay on real videos: middle line + Wheel + Speed, CSV + overlay video | `run_video.py`, results in [docs/results.md](docs/results.md) |
 | 4, 5 | Simulator + control loop driving laps in it | `run_sim.py`, `src/sim/`, results in [docs/results.md](docs/results.md) |
-| 7–11 | Benchmark, testing strategy, races, demo, conclusions | coming in the next stages |
+| 8 | Testing strategy | [docs/testing_strategy.md](docs/testing_strategy.md); `python -m pytest`, CI on every PR |
+| 7, 9–11 | Benchmark/training, races, demo, conclusions | coming in the next stages |
 
 ## Repository layout
 
