@@ -193,3 +193,11 @@ So a rough estimate (circle diameters by eye) is enough.
 
   So `steer_min` must be measured per car: `check_car.py --steer-deadzone --write`. **Not yet measured
   on the real car.**
+
+### Drive with steer_min = 10 (2026-12-09, 204854)
+
+Dead zone measured with the car lifted: wheels move from 8 % (right) / 12 % (left) -> `steer_min = 10`.
+Position error at the car (line offset at 2.1 h): median **0.26 h** (was 0.65 h), but still ~18 % of
+frames at/over the road edge. Most departures: the sharp ~90 deg right corner, where the steering was only
+61 % one second before; the car turns in too late. 90 deg corners are possible on this car with full lock
+early enough (user); some corners of the current board are not possible at all.

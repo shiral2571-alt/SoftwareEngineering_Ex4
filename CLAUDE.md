@@ -139,6 +139,11 @@ Decisions so far:
   (The 2026-12-07 tests used a friend's car, 1280x720 @ 25 fps, no track: not calibrated.)
 - Course cars steer weaker to one side (none symmetric). `[car] steer_strength_left/right` (circle diameter
   ratio by hand) -> controller steers harder/slower to that side. Sim: weak-left car 4/10 -> 10/10 with it.
+- **Next (2026-12-10):** drives on WL_FPV_CAR_64898598 now hold the center well (median error 0.26 h) but
+  leave the road at the sharp ~90 deg right corner: steering starts too late/too weak (61 % one second
+  before). The user confirmed 90 deg corners are possible if the wheel is turned to full lock early enough;
+  some other corners on the current board are impossible for the car. Plan: look ahead along the path for
+  sharp turns -> slow down and turn in earlier (test first in the simulator on a sharp-corner track).
 - Toy-car steering dead zone: small commands do not turn the wheels. `[car] steer_min` (measured with
   `check_car.py --steer-deadzone`) makes every correction start from it. Must match the car: sim 25 % dead
   zone -> 0/6 without, 6/6 with 25, 3/6 with 35. Sharper gain/lookahead alone oscillates.
