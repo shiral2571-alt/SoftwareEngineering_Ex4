@@ -238,3 +238,30 @@ def test_throttle_test_finds_the_moving_byte_and_writes_the_car_file(car, tmp_pa
     sent = sorted({p[10] for _, p in car.packets if p[10] > 0x80})
     assert sent[:3] == [0x82, 0x84, 0x86] and max(sent) == 0x86
     assert car.packets[-1][1][10] == 0x80  # stopped at the end
+
+
+def test_steer_deadzone_test_writes_steer_min(car, tmp_path, monkeypatch):
+    import builtins
+    import check_car
+
+    calls = {"n": 0}
+
+    def fake_input(prompt=""):
+        calls["n"] += 1
+        n = calls["n"]
+        if n == 1:
+            return "yes"
+        if n == 2:  # right side: wheels move at the 3rd step (12 %)
+            time.sleep(0.75)
+        if n == 4:  # left side: at the 2nd step (8 %)
+            time.sleep(0.45)
+        return ""
+
+    monkeypatch.setattr(builtins, "input", fake_input)
+    cfg = CarConfig(ip="127.0.0.1", control_port=car.port)
+    check_car.steer_deadzone_test(cfg, "WL_FPV_CAR_TEST", write=True, cars_dir=tmp_path, step_s=0.3)
+    text = (tmp_path / "WL_FPV_CAR_TEST.toml").read_text(encoding="utf-8")
+    assert "steer_min = 10" in text  # (12 + 8) / 2
+    assert all(p[10] == 0x80 for _, p in car.packets)  # the car never drove (speed 0)
+    steer = {p[9] for _, p in car.packets}
+    assert max(steer) > 0x80 > min(steer)  # both sides were tried

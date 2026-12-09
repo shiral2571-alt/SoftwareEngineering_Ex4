@@ -85,6 +85,9 @@ class ControlConfig:
     # -> steer_strength_left = 0.5. The controller then steers harder (and slows down) to that side.
     steer_strength_left: float = 1.0
     steer_strength_right: float = 1.0
+    # Toy-car steering is often not proportional: small commands do not turn the wheels (dead zone).
+    # Any steering command then starts from at least steer_min % (then proportional up to 50 % = full lock).
+    steer_min: float = 0.0
     # Extra multiplier on the pure-pursuit steering (1 = pure geometry).
     steer_gain: float = 1.0
     # Damping on change of the target angle.
@@ -117,6 +120,8 @@ class SimConfig:
     # A car whose steering is weaker to one side (like several course cars): 0.5 = half the angle.
     steer_scale_left: float = 1.0
     steer_scale_right: float = 1.0
+    # Steering dead zone in % of wheel command: smaller commands do not turn the wheels (like toy cars).
+    steer_deadband: float = 0.0
     max_speed: float = 20.0  # h per second at Speed 100 %
     steer_time: float = 0.08  # seconds for the steering to follow a new command (servo lag)
     speed_time: float = 0.3  # seconds for the speed to follow a new command (acceleration)
@@ -151,6 +156,8 @@ class CarConfig:
     # diameter for the left side, e.g. left circle twice as big -> steer_strength_left = 0.5.
     steer_strength_left: float = 0.0
     steer_strength_right: float = 0.0
+    # Steering dead zone of this car: every steering command starts from at least this % (0 = not set).
+    steer_min: float = 0.0
     # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
     base_packet: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
     steering_byte: int = 9
@@ -223,6 +230,8 @@ def use_car_camera(cfg: Config) -> Config:
         cfg.control.steer_strength_left = cfg.car.steer_strength_left
     if cfg.car.steer_strength_right > 0:
         cfg.control.steer_strength_right = cfg.car.steer_strength_right
+    if cfg.car.steer_min > 0:
+        cfg.control.steer_min = cfg.car.steer_min
     return cfg
 
 

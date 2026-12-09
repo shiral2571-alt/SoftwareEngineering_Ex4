@@ -92,6 +92,8 @@ class Controller:
         # the wheel angle this car really reaches at full lock, per side (weak side -> steer harder)
         strength = cfg.steer_strength_right if steer > 0 else cfg.steer_strength_left
         offset = cfg.steer_gain * steer / (cfg.max_steer_deg * max(strength, 0.05)) * 50.0 + cfg.steer_damping * d_angle
+        if cfg.steer_min > 0 and abs(offset) > 1.0:  # jump over the car's steering dead zone
+            offset = math.copysign(cfg.steer_min + abs(offset) * (50.0 - cfg.steer_min) / 50.0, offset)
         offset = float(np.clip(offset, -cfg.max_wheel_offset, cfg.max_wheel_offset))
         wheel = STRAIGHT + offset
         if abs(offset) > 2.0:

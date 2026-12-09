@@ -4,3 +4,5 @@
 camera_horizon = 0.52
 camera_focal = 0.55
 steer_strength_left = 0.8
+throttle_min = 0x88
+throttle_full = 0xA8

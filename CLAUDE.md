@@ -139,6 +139,9 @@ Decisions so far:
   (The 2026-12-07 tests used a friend's car, 1280x720 @ 25 fps, no track: not calibrated.)
 - Course cars steer weaker to one side (none symmetric). `[car] steer_strength_left/right` (circle diameter
   ratio by hand) -> controller steers harder/slower to that side. Sim: weak-left car 4/10 -> 10/10 with it.
+- Toy-car steering dead zone: small commands do not turn the wheels. `[car] steer_min` (measured with
+  `check_car.py --steer-deadzone`) makes every correction start from it. Must match the car: sim 25 % dead
+  zone -> 0/6 without, 6/6 with 25, 3/6 with 35. Sharper gain/lookahead alone oscillates.
 - If the car seems not to steer: check it MOVES at that speed. throttle_min from the course car (0x84) was
   too low for ours -> `check_car.py --throttle-test --write`.
 - Board vs mat (auto): median floor brightness > 85 = board (mat ~50, boards 115-160 even when grey).
