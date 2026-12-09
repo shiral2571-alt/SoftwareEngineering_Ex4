@@ -216,7 +216,7 @@ def test_link_reverses_only_in_manual(car):
     assert any(t < 0x80 for t in manual)
 
 
-def test_throttle_test_finds_the_moving_byte_and_writes_config(car, tmp_path, monkeypatch):
+def test_throttle_test_finds_the_moving_byte_and_writes_the_car_file(car, tmp_path, monkeypatch):
     import builtins
     import check_car
 
@@ -230,11 +230,9 @@ def test_throttle_test_finds_the_moving_byte_and_writes_config(car, tmp_path, mo
             return ""
 
     monkeypatch.setattr(builtins, "input", fake_input)
-    cfg_file = tmp_path / "config.toml"
-    cfg_file.write_text("[car]\nthrottle_min = 0x84   # old\nthrottle_full = 0xA0\n", encoding="utf-8")
     cfg = CarConfig(ip="127.0.0.1", control_port=car.port)
-    check_car.throttle_test(cfg, write=True, config_path=cfg_file)
-    text = cfg_file.read_text(encoding="utf-8")
+    check_car.throttle_test(cfg, "WL_FPV_CAR_TEST", write=True, cars_dir=tmp_path)
+    text = (tmp_path / "WL_FPV_CAR_TEST.toml").read_text(encoding="utf-8")  # this car's own file
     assert "throttle_min = 0x86" in text  # 0x82, 0x84, then 0x86 when Enter came
     assert "throttle_full = 0xA6" in text
     sent = sorted({p[10] for _, p in car.packets if p[10] > 0x80})

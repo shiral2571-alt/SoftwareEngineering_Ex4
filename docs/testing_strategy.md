@@ -27,7 +27,7 @@ scarce (shared cars, batteries, track availability) and mistakes on the car can 
 
 ### Level 1: unit and integration tests (automatic)
 
-Run: `python -m pytest` (about 15 s, 86 tests). No car, no video files, no network needed: test inputs
+Run: `python -m pytest` (about 15 s, 94 tests). No car, no video files, no network needed: test inputs
 are generated (`tests/synthetic.py` draws FPV road frames with the same camera model as the
 detector; the car is replaced by a local UDP listener; video files are written on the fly).
 
@@ -43,6 +43,7 @@ detector; the car is replaced by a local UDP listener; video files are written o
 | `test_car.py` | 16 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse in autonomous, reverse only with manual permission (protocol and link); disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
 | `test_webapp.py` | 10 | page has START/STOP/limits; start drives, stop stops; each run recorded; speed limit; **phone disconnect stops the car**; **an error in the loop stops the car** and is shown; MJPEG frames; laps from Start | FR-20..FR-24a, NFR-4 |
 | `test_calibrate.py` | 6 | recovers known cameras (horizon, focal, road width) from synthetic pictures; wrong model distorts floor sizes; car camera applied only when asked | per-car calibration |
+| `test_profile.py` | 8 | car WiFi name parsing; per-car file write/update/load; uncalibrated car keeps defaults; two cars do not mix; car choice order (--car, pictures folder, WiFi); university WiFi is not a car; typo in a car file is an error | per-car calibration |
 | `test_smoke.py` | 1 | dependencies import | – |
 
 Rules for writing tests:
@@ -173,7 +174,7 @@ banner when the laptop is gone.
 |---|---|
 | Detection correctness on real videos is checked by eye only | hand-labelled frame set (planned) |
 | Simulator car not yet calibrated to the real car (speed per %, max wheel angle, latency) | measure with check_car / recordings, then re-run the benchmark |
-| Each car's camera differs (it did: horizon 0.595 vs 0.5) | `calibrate_camera.py` per car, stored in `[car]` |
+| Each car differs (camera, motor, steering per side) | one calibration file per car in `cars/`, picked by its WiFi |
 | Mat detection weaker than board | race is expected on the board; keep mat in the benchmark |
 | Car WiFi accepts one client; campus WiFi isolates devices | USB tethering / second adapter / hotspot (README) |
 | High speed + latency fails in the simulator | race speed chosen from the real-car tests, not higher |

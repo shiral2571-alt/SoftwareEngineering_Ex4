@@ -31,7 +31,8 @@ import numpy as np
 
 from src.car.link import CarLink
 from src.car.video import LatestFrameSource
-from src.config import load_config, use_car_camera
+from src.car.profile import CAR_FILE, apply_profile, choose_car, describe
+from src.config import load_config
 from src.control.manual import KeyReader, ManualDriver, key_name
 from src.core.pipeline import Pipeline
 from src.core.recorder import Recorder, new_run_dir
@@ -46,8 +47,12 @@ def main() -> None:
     ap.add_argument("--max-speed", type=float, help="top speed in %% (default: [control] max_speed); +/- change it")
     ap.add_argument("--out", default="recordings")
     ap.add_argument("--no-record", action="store_true")
+    ap.add_argument("--car", help="car name (its WiFi name); default: the WiFi the laptop is connected to")
     args = ap.parse_args()
-    cfg = use_car_camera(load_config(args.config))
+    cfg = load_config(args.config)
+    car_name = args.car if args.video else choose_car(args.car)
+    profile = apply_profile(cfg, car_name)  # this car's calibration: cars/<wifi>.toml
+    print(describe(car_name, profile))
     car = cfg.car
     if args.video:
         car.ip, car.control_port = "127.0.0.1", 23458
@@ -62,6 +67,8 @@ def main() -> None:
     pipe.controller.set_speed_limit(limit)
     out_dir = None if args.no_record else new_run_dir(args.out, "car")
     rec = Recorder(out_dir, src.reported_fps or 25.0, src.size, save_original=True) if out_dir else None
+    if out_dir and car_name:  # which car recorded this (calibrate_camera.py --video can use it)
+        (out_dir / CAR_FILE).write_text(car_name, encoding="utf-8")
     modes, times = Counter(), []
     manual, driver, keys, show_lines = False, ManualDriver(), KeyReader(WINDOW), False
     start_t = last_t = None

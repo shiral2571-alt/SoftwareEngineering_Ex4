@@ -183,7 +183,10 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
 1. Turn the car on and connect the laptop to the car's WiFi network (e.g. `FPV-XXXX`).
    The laptop has no internet while connected; install everything before.
 2. `python check_car.py`: network, video (resolution, frame rate, gaps), a snapshot, and safe
-   "stop" commands. Then, once:
+   "stop" commands. It also says which car this is (its WiFi name) and whether it is calibrated.
+
+   **Each car is a bit different**, so each one has its own calibration file, `cars/<car WiFi name>.toml`,
+   loaded automatically for the car you are connected to (`cars/README.md`). Calibrate a new car once:
    - `python check_car.py --steer-test`: **car lifted**, checks left/right; swap `steer_left` /
      `steer_right` in `config.toml` if reversed.
    - `python check_car.py --throttle-test --write`: **car on the track**; the throttle rises every second,
@@ -192,12 +195,14 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
    - `python check_car.py --drive-test 30`: short push forward to check.
    - **Steering per side**: `run_car.py`, `M`, hold `W`+`A` then `W`+`D` and compare the circles. Many
      course cars turn weaker to one side. Left circle twice as big as the right one ->
-     `steer_strength_left = 0.5` under `[car]` (or `steer_strength_right` for the other side).
+     add `steer_strength_left = 0.5` to the car's file in `cars/` (or `steer_strength_right`).
    - `python check_car.py --latency`: camera pointed at the laptop screen, measures the video delay.
    - `python check_car.py --view`: live camera with detection; the car does not move.
    - **Calibrate the camera** (once per car): car on a straight part of the track, `check_car.py --view`,
-     press `P` 3–5 times, then `python calibrate_camera.py recordings/<date>_check/picture_*.jpg --write`.
+     press `P` 3–5 times, then `python calibrate_camera.py recordings/<date>_check/picture_*.jpg --write`
+     (works later too, after reconnecting to the internet: the pictures' folder remembers the car).
      Each car's camera sits differently; without this the line is often not found.
+   - Commit the new `cars/*.toml` file so your teammate has it too.
 3. `python run_car.py --max-speed 40`: autonomous driving. **Starts stopped**; `Space` start/stop,
    `+` / `-` raise / lower the top speed by 10 % while driving (it slows down in turns in proportion),
    `Q` stop and quit. `M` = manual: **hold** `W` forward / `S` backward, `A` / `D` steer; release = stop.
