@@ -132,6 +132,8 @@ Decisions so far:
   when driving the car (run_car, check_car, run_web --car, `--car-camera` for recordings); `[vision]` keeps
   the course videos' model. Our team car (received 2026-12-09): horizon 0.595, focal 0.46.
   (The 2026-12-07 tests used a friend's car, 1280x720 @ 25 fps, no track: not calibrated.)
+- If the car seems not to steer: check it MOVES at that speed. throttle_min from the course car (0x84) was
+  too low for ours -> `check_car.py --throttle-test --write`.
 - Board vs mat (auto): median floor brightness > 85 = board (mat ~50, boards 115-160 even when grey).
 - Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
 - Lost line (FR-13): search = slow circle toward the side the line was last seen (20 % speed, wheel 50±35 %),

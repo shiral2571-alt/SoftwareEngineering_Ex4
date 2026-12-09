@@ -27,7 +27,7 @@ scarce (shared cars, batteries, track availability) and mistakes on the car can 
 
 ### Level 1: unit and integration tests (automatic)
 
-Run: `python -m pytest` (about 15 s, 82 tests). No car, no video files, no network needed: test inputs
+Run: `python -m pytest` (about 15 s, 83 tests). No car, no video files, no network needed: test inputs
 are generated (`tests/synthetic.py` draws FPV road frames with the same camera model as the
 detector; the car is replaced by a local UDP listener; video files are written on the fly).
 
@@ -40,7 +40,7 @@ detector; the car is replaced by a local UDP listener; video files are written o
 | `test_config.py` | 3 | defaults, TOML overrides, typos rejected | FR-14 |
 | `test_sim.py` | 14 | tracks are drivable loops that never overlap; render size and horizon; steering direction; leaving the road is detected; laps in either direction; **the full pipeline drives a lap**; live view composes | FR-25..FR-27a |
 | `test_manual.py` | 7 | hold W = forward at the limit, hold S = reverse (capped), release = stop; steering held/returns; key names; fallback key hold; override keeps the algorithm running; simulated reverse | (testing tool) |
-| `test_car.py` | 15 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse in autonomous, reverse only with manual permission (protocol and link); disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
+| `test_car.py` | 16 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse in autonomous, reverse only with manual permission (protocol and link); disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
 | `test_webapp.py` | 10 | page has START/STOP/limits; start drives, stop stops; each run recorded; speed limit; **phone disconnect stops the car**; **an error in the loop stops the car** and is shown; MJPEG frames; laps from Start | FR-20..FR-24a, NFR-4 |
 | `test_calibrate.py` | 6 | recovers known cameras (horizon, focal, road width) from synthetic pictures; wrong model distorts floor sizes; car camera applied only when asked | per-car calibration |
 | `test_smoke.py` | 1 | dependencies import | – |
@@ -89,7 +89,7 @@ Each step only after the previous one passed. Everything is recorded in `recordi
 | 1 Connection | `python check_car.py` | network, video ≥ 15 fps, gaps < 0.3 s, snapshot, stop packets |
 | 2 Camera on track | `python check_car.py --view`, `P` on a straight part, `python calibrate_camera.py ... --write` | road width ≈ 3 h; then the yellow line sits on the dashed line |
 | 3 Steering | `python check_car.py --steer-test` (car lifted) | left = left, right = right |
-| 4 Throttle | `python check_car.py --drive-test 30` | moves forward, not backward; tune `throttle_min` |
+| 4 Throttle | `python check_car.py --throttle-test --write`, then `--drive-test 30` | throttle_min = where the car starts to move on the track; moves forward, not backward |
 | 5 Latency | `python check_car.py --latency` | measured; copied into the simulator (`latency_frames`) and re-run the benchmark |
 | 6 Manual laps | `python run_car.py --max-speed 30`, `M` | recordings for calibration |
 | 7 Autonomous | `python run_car.py --max-speed 20`, then 30, 40 … | ≥ 1 lap without leaving the road before raising the speed |
