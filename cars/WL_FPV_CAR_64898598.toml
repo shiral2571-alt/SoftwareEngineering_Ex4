@@ -1,0 +1,5 @@
+# Calibration of the car with WiFi "WL_FPV_CAR_64898598" (see src/car/profile.py).
+# Written by calibrate_camera.py / check_car.py --throttle-test; steer_strength_* by hand.
+[car]
+camera_horizon = 0.52
+camera_focal = 0.55
