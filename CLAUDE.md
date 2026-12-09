@@ -140,6 +140,11 @@ Decisions so far:
   camera 1 h ahead of the axle, max wheel angle 30 deg - calibrate on the real car); speed drops in turns.
 - Simulator car defaults (to calibrate on the real car): 20 h/s at Speed 100 %, 2 frames (80 ms) latency.
   Known limit: at Speed 90 % with 160 ms latency the controller fails - tune in stage 5.
+- Speed: `--max-speed` / `+` `-` keys / phone buttons set the **real top speed** (Controller.set_speed_limit scales
+  the whole profile: straights = limit, sharp turns = half). Default limit = [control] max_speed (60).
+- Manual driving (sim + car, testing only): hold W/S forward/backward, A/D steer; release = stop/straight.
+  Windows reads real key state (GetAsyncKeyState, only with our window in front). Reverse only in manual:
+  `allow_reverse` in protocol/link; autonomous commands can never reverse.
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.

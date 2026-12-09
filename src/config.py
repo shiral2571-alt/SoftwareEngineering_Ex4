@@ -151,10 +151,13 @@ class CarConfig:
     steer_center: int = 0x80
     steer_right: int = 0xC0
     # Throttle byte when stopped, at the smallest Speed that moves the car, and at Speed 100 %.
-    # Values below throttle_stop drive backward on the starter car; we never send those (no reverse).
+    # Values below throttle_stop drive backward. Autonomous driving never reverses; manual driving may
+    # (S key), between throttle_reverse_min (slowest) and throttle_reverse_full (Speed -100 %).
     throttle_stop: int = 0x80
     throttle_min: int = 0x84
     throttle_full: int = 0xA0
+    throttle_reverse_min: int = 0x7C
+    throttle_reverse_full: int = 0x60
     # Sending: commands are re-sent at this rate (the car stops itself if it hears nothing).
     send_hz: float = 25.0
     # Safety (NFR-4): stop the car if the control loop sends no new command / gets no video for this long.

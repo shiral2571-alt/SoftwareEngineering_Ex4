@@ -27,20 +27,20 @@ scarce (shared cars, batteries, track availability) and mistakes on the car can 
 
 ### Level 1: unit and integration tests (automatic)
 
-Run: `python -m pytest` (about 15 s, 76 tests). No car, no video files, no network needed: test inputs
+Run: `python -m pytest` (about 15 s, 82 tests). No car, no video files, no network needed: test inputs
 are generated (`tests/synthetic.py` draws FPV road frames with the same camera model as the
 detector; the car is replaced by a local UDP listener; video files are written on the fly).
 
 | File | Tests | What is checked | SRS |
 |---|---|---|---|
 | `test_lane_detector.py` | 11 | finds the dashed line on board and mat, shifted, curved; **does not follow a solid line** next to the car; same result at any resolution; edge fallback; hold → lost; image/floor paths agree | FR-7..FR-10, FR-8a, FR-8b |
-| `test_controller.py` | 6 | straight line → wheel 50 %; right/left symmetric; slower in turns; output always in range; lost line → search toward last side → stop | FR-11..FR-13, NFR-5 |
+| `test_controller.py` | 7 | straight line → wheel 50 %; right/left symmetric; slower in turns; output always in range; lost line → search toward last side → stop; speed limit = real top speed, turns still slower | FR-11..FR-13, NFR-5 |
 | `test_overlay.py` | 6 | yellow line drawn on the middle line; Wheel/Speed HUD changes with the command; black / white / tiny / noise frames do not crash | FR-15, FR-16, NFR-6 |
 | `test_recorder.py` | 2 | CSV columns exactly `time,frame,wheel,speed`, one row per frame; videos written; no copy of a recorded input | FR-17, FR-18 |
 | `test_config.py` | 3 | defaults, TOML overrides, typos rejected | FR-14 |
 | `test_sim.py` | 14 | tracks are drivable loops that never overlap; render size and horizon; steering direction; leaving the road is detected; laps in either direction; **the full pipeline drives a lap**; live view composes | FR-25..FR-27a |
-| `test_manual.py` | 4 | keyboard driving keys; manual command overrides the algorithm, which still runs | (testing tool) |
-| `test_car.py` | 13 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse; disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
+| `test_manual.py` | 7 | hold W = forward at the limit, hold S = reverse (capped), release = stop; steering held/returns; key names; fallback key hold; override keeps the algorithm running; simulated reverse | (testing tool) |
+| `test_car.py` | 15 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse in autonomous, reverse only with manual permission (protocol and link); disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
 | `test_webapp.py` | 10 | page has START/STOP/limits; start drives, stop stops; each run recorded; speed limit; **phone disconnect stops the car**; **an error in the loop stops the car** and is shown; MJPEG frames; laps from Start | FR-20..FR-24a, NFR-4 |
 | `test_calibrate.py` | 6 | recovers known cameras (horizon, focal, road width) from synthetic pictures; wrong model distorts floor sizes; car camera applied only when asked | per-car calibration |
 | `test_smoke.py` | 1 | dependencies import | – |

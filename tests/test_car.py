@@ -192,3 +192,25 @@ def test_video_to_pipeline_to_car(car, tmp_path):
         time.sleep(0.1)
     steering = [p[9] for _, p in car.packets if p[10] != 0x80]
     assert steering and all(s > 0x80 for s in steering)  # steers right, toward the line
+
+
+def test_reverse_only_when_allowed():
+    c = CarConfig()
+    assert percent_to_bytes(50, -50, c)[1] == c.throttle_stop  # autonomous: negative speed = stop
+    t = percent_to_bytes(50, -50, c, allow_reverse=True)[1]
+    assert c.throttle_reverse_full < t < c.throttle_stop  # manual: backward
+    assert percent_to_bytes(50, -100, c, allow_reverse=True)[1] == c.throttle_reverse_full
+
+
+def test_link_reverses_only_in_manual(car):
+    with link_to(car) as link:
+        link.arm()
+        link.set(50, -40)  # autonomous command: must not reverse
+        time.sleep(0.12)
+        n = len(car.packets)
+        link.set(50, -40, allow_reverse=True)  # manual
+        time.sleep(0.12)
+    auto = [p[10] for _, p in car.packets[:n]]
+    manual = [p[10] for _, p in car.packets[n:-10]]
+    assert all(t >= 0x80 for t in auto)
+    assert any(t < 0x80 for t in manual)

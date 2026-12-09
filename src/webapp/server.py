@@ -46,7 +46,7 @@ PAGE = """<!doctype html>
   #start { background:var(--go); } #stop { background:var(--stop); }
   button:disabled { opacity:0.35; }
   .row { display:flex; gap:8px; margin-top:12px; }
-  .row button { flex:1; font-size:16px; padding:14px 0; background:var(--card); color:var(--text); border:2px solid transparent; }
+  .row button { flex:1; min-width:0; font-size:16px; padding:14px 0; background:var(--card); color:var(--text); border:2px solid transparent; }
   .row button.on { border-color:var(--accent); }
   .label { color:var(--dim); font-size:13px; margin-top:14px; }
   #restart { width:100%; margin-top:12px; font-size:16px; padding:14px 0; background:var(--card); color:var(--text); }
@@ -73,11 +73,13 @@ PAGE = """<!doctype html>
     <button id="start">START</button>
     <button id="stop">STOP</button>
   </div>
-  <div class="label">Speed limit</div>
+  <div class="label" id="limitLabel">Speed limit</div>
   <div class="row" id="limits">
+    <button id="minus">&minus;</button>
     <button data-limit="30">Slow</button>
     <button data-limit="45">Normal</button>
     <button data-limit="60">Fast</button>
+    <button id="plus">+</button>
   </div>
   <button id="restart" style="display:none">New start position (simulator)</button>
   <footer>
@@ -97,8 +99,11 @@ async function post(url, body) {
 $('start').onclick = () => post('/api/start');
 $('stop').onclick = () => post('/api/stop');
 $('restart').onclick = () => post('/api/restart');
-document.querySelectorAll('#limits button').forEach(b =>
+document.querySelectorAll('#limits button[data-limit]').forEach(b =>
   b.onclick = () => post('/api/speed', {limit: Number(b.dataset.limit)}));
+let limitNow = 60;
+$('minus').onclick = () => post('/api/speed', {limit: Math.max(10, limitNow - 10)});
+$('plus').onclick = () => post('/api/speed', {limit: Math.min(100, limitNow + 10)});
 
 let failures = 0;
 async function poll() {
@@ -116,8 +121,10 @@ async function poll() {
     $('speed').textContent = Math.round(s.speed) + '%';
     $('time').textContent = s.driving_time.toFixed(1) + 's';
     $('start').disabled = s.driving;
-    document.querySelectorAll('#limits button').forEach(b =>
-      b.classList.toggle('on', Number(b.dataset.limit) === Math.round(s.speed_limit)));
+    limitNow = Math.round(s.speed_limit);
+    document.querySelectorAll('#limits button[data-limit]').forEach(b =>
+      b.classList.toggle('on', Number(b.dataset.limit) === limitNow));
+    $('limitLabel').textContent = 'Speed limit: ' + limitNow + '%';
     $('restart').style.display = s.backend === 'simulator' ? 'block' : 'none';
     const x = s.extra || {};
     $('laps').textContent = ('laps' in x) ? `Laps: ${x.laps}` + (x.lap_times.length ? `  (${x.lap_times.join('s, ')}s)` : '')

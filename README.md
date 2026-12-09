@@ -131,8 +131,9 @@ python run_sim.py --runs 20 --no-show       # benchmark: 20 random tracks, rando
 ```
 
 Keys (video): `Q` quit, `Space` pause, `L` toggle the mini-map.
-Keys (simulator): `M` switch AUTO / MANUAL, then `A`/`D` or ←/→ steer, `W`/`S` or ↑/↓ faster/slower,
-`Space` stop; `R` restart at a random place, `P` pause, `L` mini-map, `H` key legend, `Q` quit
+Keys (simulator, same as the car): `+` / `-` speed limit; `M` switch AUTO / MANUAL; in manual **hold**
+`W` / `S` (or ↑/↓) to drive forward / backward and `A` / `D` (or ←/→) to steer, release = stop / straight;
+`R` restart at a random place, `P` pause, `L` mini-map, `H` key legend, `Q` quit
 (the legend is shown on the map by default). In manual mode the
 yellow line and target still show what the algorithm sees. Manual driving is only for trying the
 simulator; races are always autonomous. Every run is saved to
@@ -192,7 +193,9 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
      press `P` 3–5 times, then `python calibrate_camera.py recordings/<date>_check/picture_*.jpg --write`.
      Each car's camera sits differently; without this the line is often not found.
 3. `python run_car.py --max-speed 40`: autonomous driving. **Starts stopped**; `Space` start/stop,
-   `Q` stop and quit. Everything is recorded to `recordings/`.
+   `+` / `-` raise / lower the top speed by 10 % while driving (it slows down in turns in proportion),
+   `Q` stop and quit. `M` = manual: **hold** `W` forward / `S` backward, `A` / `D` steer; release = stop.
+   Reverse exists only in manual driving. Everything is recorded to `recordings/`.
 
 Do not run the manufacturer's phone app at the same time. Rehearse without a car:
 `python check_car.py --video data/4.mp4`, `python run_car.py --video data/4.mp4`.

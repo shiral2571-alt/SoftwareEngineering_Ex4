@@ -11,7 +11,8 @@ Examples:
 
 Keys in the window:
     M = switch between AUTO (the algorithm drives) and MANUAL (you drive)
-    Manual driving: A/D or Left/Right = steer, W/S or Up/Down = faster/slower, Space = stop
+    Manual driving: hold W / S (or Up / Down) = forward / backward, hold A / D (or Left / Right) = steer
+    + / - = speed limit up / down (auto and manual)
     R = restart at a random place,  P = pause,  L = bird's-eye mini-map,  H = key legend,  Q / Esc = quit
 """
 
@@ -26,7 +27,7 @@ import cv2
 import numpy as np
 
 from src.config import load_config
-from src.control.manual import ManualDriver
+from src.control.manual import KeyReader, ManualDriver, key_name
 from src.core.pipeline import Pipeline
 from src.core.recorder import Recorder, new_run_dir
 from src.sim.simulator import Simulator
@@ -38,8 +39,8 @@ WINDOW = "Simulator - The Amazing Race (Q to quit)"
 LEGEND = [
     "M   auto / manual",
     "A D  or  <- ->   steer",
-    "W S  or  up/down  speed",
-    "Space   stop",
+    "hold W / S  forward / back",
+    "+ -   speed limit",
     "R   restart   P   pause",
     "L   mini-map  H   help",
     "Q   quit",
@@ -85,7 +86,9 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
     dt = 1.0 / cfg.sim.fps
     duration = args.duration if args.duration is not None else (1e9 if args.manual else 60.0)
     frames = int(min(duration * cfg.sim.fps, 2**31))
-    manual, driver = args.manual and show, ManualDriver()
+    manual, driver, keys = args.manual and show, ManualDriver(), KeyReader(WINDOW)
+    limit = args.max_speed if args.max_speed is not None else cfg.control.max_speed
+    pipe.controller.set_speed_limit(limit)
     out_dir = new_run_dir(args.out, f"sim_{track_kind.replace(':', '-')}_{style}_s{seed}") if record else None
     rec = Recorder(out_dir, cfg.sim.fps, (cfg.sim.width, cfg.sim.height), save_original=True) if record else None
     modes, times, trail = Counter(), [], []
@@ -95,9 +98,9 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
             image = sim.render()
             mode = "MANUAL (M = auto)" if manual else "AUTO (M = drive yourself)"
             res = pipe.step(image, dt, fps=None if not times else 1000 / np.mean(times[-25:]),
-                            extra=f"{mode}   t={sim.stats.time:4.1f}s  laps={sim.stats.laps}"
+                            extra=f"{mode}   t={sim.stats.time:4.1f}s  laps={sim.stats.laps}  limit {limit:.0f}%"
                                   + ("  OFF ROAD" if sim.off_track else ""),
-                            show_lines=show_lines, override=driver.command(dt) if manual else None)
+                            show_lines=show_lines, override=driver.command(dt, keys, limit) if manual else None)
             times.append(res.process_ms)
             modes[res.lane.mode] += 1
             if rec:
@@ -111,15 +114,16 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
                 cv2.imshow(WINDOW, compose_view(res.overlay, top, legend=show_help, manual=manual))
                 wait = max(1, int((wall0 + (i + 1) * dt - time.perf_counter()) * 1000))  # real time
                 key = cv2.waitKeyEx(wait)
-                ch = chr(key & 0xFF).lower() if 0 <= key < 256 else ""
+                keys.feed(key)
+                ch = key_name(key)
                 if ch == "q" or key == 27:
                     break
-                if manual and driver.handle_key(key):
-                    pass
+                if ch in ("+", "=", "-", "_"):
+                    limit = min(100.0, limit + 10) if ch in ("+", "=") else max(10.0, limit - 10)
+                    pipe.controller.set_speed_limit(limit)
                 elif ch == "m":
                     manual = not manual
                     driver = ManualDriver()
-                    driver.speed = res.command.speed  # keep going at the current speed
                 elif ch == "l":
                     show_lines = not show_lines
                 elif ch == "h":
@@ -158,6 +162,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0, help="start point, lighting and noise")
     ap.add_argument("--duration", type=float, help="seconds (default: 60 like the race; no limit with --manual)")
     ap.add_argument("--manual", action="store_true", help="start in manual mode: drive with the keyboard")
+    ap.add_argument("--max-speed", type=float, help="top speed in %% (default: [control] max_speed); +/- change it")
     ap.add_argument("--runs", type=int, default=0, help="benchmark: this many random tracks/starts, headless")
     ap.add_argument("--config", help="config TOML file (default: config.toml)")
     ap.add_argument("--out", default="recordings")

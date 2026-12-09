@@ -43,6 +43,8 @@ def target_point(path: list[tuple[float, float]], origin: tuple[float, float], d
 class Controller:
     def __init__(self, cfg: ControlConfig):
         self.cfg = cfg
+        # the speed profile as configured, so a new speed limit can scale it (set_speed_limit)
+        self._base = (cfg.max_speed, cfg.min_speed, cfg.speed_per_wheel)
         self._prev_angle = 0.0
         self._lost_time = 0.0
         self._last_side = 1.0  # +1 = the line was last seen to the right
@@ -52,6 +54,20 @@ class Controller:
         self._lost_time = 0.0
         self._last_side = 1.0
 
+    @property
+    def speed_limit(self) -> float:
+        return self.cfg.max_speed
+
+    def set_speed_limit(self, limit: float) -> None:
+        """Top speed on straights, in %. The whole speed profile scales with it, so the car still
+        slows down in turns in the same proportion (default profile: 60 % straights, 30 % turns)."""
+        limit = float(np.clip(limit, 0.0, 100.0))
+        base_max, base_min, base_slope = self._base
+        k = limit / base_max if base_max > 0 else 0.0
+        self.cfg.max_speed = limit
+        self.cfg.min_speed = base_min * k
+        self.cfg.speed_per_wheel = base_slope * k
+
     def update(self, lane: LaneResult, dt: float) -> Command:
         cfg = self.cfg
         if not lane.found:
@@ -59,7 +75,7 @@ class Controller:
             if self._lost_time >= cfg.search_time:
                 return Command(wheel=STRAIGHT, speed=0.0, note="LINE LOST - STOPPED")
             wheel = STRAIGHT + self._last_side * cfg.search_wheel
-            return Command(wheel=wheel, speed=cfg.search_speed,
+            return Command(wheel=wheel, speed=min(cfg.search_speed, cfg.max_speed),
                            note=f"SEARCHING {'RIGHT' if self._last_side > 0 else 'LEFT'} "
                                 f"{cfg.search_time - self._lost_time:3.1f}s")
         self._lost_time = 0.0

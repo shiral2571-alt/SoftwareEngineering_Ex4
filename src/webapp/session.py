@@ -163,7 +163,6 @@ class DriveSession:
         self.record, self.out_dir = record, out_dir
         self.jpeg_width, self.jpeg_quality = jpeg_width, jpeg_quality
         self.pipe = Pipeline(self.cfg)
-        self._base_min_speed = self.cfg.control.min_speed
         self.status = Status(backend=backend.name, speed_limit=self.cfg.control.max_speed)
         self._lock = threading.Lock()
         self._frame_cond = threading.Condition()
@@ -204,9 +203,7 @@ class DriveSession:
     def set_speed_limit(self, pct: float) -> None:
         pct = float(min(max(pct, 0.0), 100.0))
         with self._lock:
-            c = self.pipe.controller.cfg
-            c.max_speed = pct
-            c.min_speed = min(self._base_min_speed, pct)
+            self.pipe.controller.set_speed_limit(pct)  # real top speed; turns slow down in proportion
             self.status.speed_limit = pct
 
     def restart(self) -> None:

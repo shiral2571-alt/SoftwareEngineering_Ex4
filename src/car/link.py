@@ -26,6 +26,7 @@ class CarLink:
         self._addr = (cfg.ip, cfg.control_port)
         self._lock = threading.Lock()
         self._wheel, self._speed = 50.0, 0.0
+        self._reverse_ok = False
         self._last_set = 0.0
         self._armed = False
         self.packets_sent = 0
@@ -53,11 +54,14 @@ class CarLink:
     def armed(self) -> bool:
         return self._armed
 
-    def set(self, wheel: float, speed: float) -> None:
-        """New command from the control loop (Wheel %, Speed %)."""
+    def set(self, wheel: float, speed: float, allow_reverse: bool = False) -> None:
+        """New command from the control loop (Wheel %, Speed %). Negative Speed = reverse, honoured only
+        with allow_reverse (manual driving); autonomous commands can never reverse."""
         with self._lock:
             self._wheel = float(wheel)
-            self._speed = float(min(max(speed, 0.0), self.max_speed))
+            low = -self.max_speed if allow_reverse else 0.0
+            self._speed = float(min(max(speed, low), self.max_speed))
+            self._reverse_ok = allow_reverse
             self._last_set = time.perf_counter()
 
     def current_packet(self) -> tuple[bytes, bool]:
@@ -68,7 +72,7 @@ class CarLink:
                 return stop_packet(self.cfg), False
             if stale:
                 return stop_packet(self.cfg), True
-            return command_packet(self._wheel, self._speed, self.cfg), False
+            return command_packet(self._wheel, self._speed, self.cfg, self._reverse_ok), False
 
     # ------------------------------------------------------------ sending
     def _send(self, packet: bytes) -> None:
