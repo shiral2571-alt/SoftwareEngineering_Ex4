@@ -109,7 +109,8 @@ class Simulator:
         dt = dt or 1.0 / cfg.fps
         self.queue.append((float(np.clip(wheel, 0, 100)), float(np.clip(speed, -100, 100))))  # < 0: reverse
         wheel, speed = self.queue.popleft()
-        steer_target = math.radians((wheel - 50.0) / 50.0 * cfg.max_steer_deg)
+        side = cfg.steer_scale_left if wheel < 50.0 else cfg.steer_scale_right  # weak side, like some real cars
+        steer_target = math.radians((wheel - 50.0) / 50.0 * cfg.max_steer_deg * side)
         speed_target = speed / 100.0 * cfg.max_speed
         n = 4
         h = dt / n

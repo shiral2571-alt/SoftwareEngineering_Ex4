@@ -99,3 +99,25 @@ def test_laps_count_in_either_direction():
     for _ in range(10):
         s.step(50, 30)
     assert s.stats.laps == 1
+
+
+def test_simulated_car_with_weak_left_steering():
+    def heading_change(wheel, **kw):
+        s = sim(latency_frames=0, steer_time=0.001, **kw)
+        s.reset(start_index=0, reverse=False)
+        h0 = s.heading
+        for _ in range(10):
+            s.step(wheel, 40)
+        return s.heading - h0
+    normal = heading_change(0)
+    weak = heading_change(0, steer_scale_left=0.5)
+    assert weak / normal == pytest.approx(0.5 * 1.0, rel=0.15)  # about half the turning (tan ~ linear)
+    assert heading_change(100, steer_scale_left=0.5) == pytest.approx(heading_change(100), rel=0.01)
+
+
+def test_car_profile_applies_steering_strength():
+    from src.config import Config, use_car_camera
+    cfg = Config()
+    cfg.car.steer_strength_left = 0.5
+    use_car_camera(cfg)
+    assert cfg.control.steer_strength_left == 0.5 and cfg.control.steer_strength_right == 1.0

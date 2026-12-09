@@ -80,6 +80,11 @@ class ControlConfig:
     wheelbase: float = 1.5
     camera_ahead: float = 1.0
     max_steer_deg: float = 30.0
+    # How sharply the car really turns to each side, relative to max_steer_deg (1 = as specified).
+    # Many of the course cars turn weaker to one side: a left circle twice as big as the right one
+    # -> steer_strength_left = 0.5. The controller then steers harder (and slows down) to that side.
+    steer_strength_left: float = 1.0
+    steer_strength_right: float = 1.0
     # Extra multiplier on the pure-pursuit steering (1 = pure geometry).
     steer_gain: float = 1.0
     # Damping on change of the target angle.
@@ -109,6 +114,9 @@ class SimConfig:
     wheelbase: float = 1.5  # h
     camera_ahead: float = 1.0  # camera position ahead of the rear axle, h
     max_steer_deg: float = 30.0  # wheel angle at Wheel 0 % / 100 %
+    # A car whose steering is weaker to one side (like several course cars): 0.5 = half the angle.
+    steer_scale_left: float = 1.0
+    steer_scale_right: float = 1.0
     max_speed: float = 20.0  # h per second at Speed 100 %
     steer_time: float = 0.08  # seconds for the steering to follow a new command (servo lag)
     speed_time: float = 0.3  # seconds for the speed to follow a new command (acceleration)
@@ -139,6 +147,10 @@ class CarConfig:
     # keep their own camera model.
     camera_horizon: float = 0.0
     camera_focal: float = 0.0
+    # This car's steering strength per side (0 = use [control]): right circle diameter / left circle
+    # diameter for the left side, e.g. left circle twice as big -> steer_strength_left = 0.5.
+    steer_strength_left: float = 0.0
+    steer_strength_right: float = 0.0
     # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
     base_packet: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
     steering_byte: int = 9
@@ -201,11 +213,16 @@ def _apply(obj, values: dict) -> None:
 
 
 def use_car_camera(cfg: Config) -> Config:
-    """Switch the detector to the car's calibrated camera model ([car] camera_horizon / camera_focal)."""
+    """Switch to the car's own calibration: camera model ([car] camera_horizon / camera_focal) and
+    steering strength per side ([car] steer_strength_left / right). Used when driving the car."""
     if cfg.car.camera_horizon > 0:
         cfg.vision.horizon = cfg.car.camera_horizon
     if cfg.car.camera_focal > 0:
         cfg.vision.focal = cfg.car.camera_focal
+    if cfg.car.steer_strength_left > 0:
+        cfg.control.steer_strength_left = cfg.car.steer_strength_left
+    if cfg.car.steer_strength_right > 0:
+        cfg.control.steer_strength_right = cfg.car.steer_strength_right
     return cfg
 
 

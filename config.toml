@@ -24,6 +24,10 @@ video_url = "rtsp://172.16.11.1/live/ch00_1"
 # (1280x720 @ 30 fps): its horizon is lower than in the course videos (0.5). Recalibrate for another car.
 camera_horizon = 0.595
 camera_focal = 0.46
+# Steering strength per side (manual test: drive full-left and full-right circles):
+# left circle twice as big as the right one -> steer_strength_left = 0.5. 0 = not measured.
+steer_strength_left = 0.0
+steer_strength_right = 0.0
 steer_left = 0x40     # steering byte at Wheel 0 % (full left); swap with steer_right if reversed
 steer_right = 0xC0    # steering byte at Wheel 100 % (full right)
 throttle_min = 0x84   # throttle byte at the smallest speed that moves the car
