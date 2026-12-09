@@ -29,7 +29,7 @@ import numpy as np
 
 from src.car.link import CarLink
 from src.car.video import LatestFrameSource
-from src.config import load_config
+from src.config import load_config, use_car_camera
 from src.control.manual import ManualDriver
 from src.core.pipeline import Pipeline
 from src.core.recorder import Recorder, new_run_dir
@@ -45,7 +45,7 @@ def main() -> None:
     ap.add_argument("--out", default="recordings")
     ap.add_argument("--no-record", action="store_true")
     args = ap.parse_args()
-    cfg = load_config(args.config)
+    cfg = use_car_camera(load_config(args.config))
     car = cfg.car
     if args.video:
         car.ip, car.control_port = "127.0.0.1", 23458

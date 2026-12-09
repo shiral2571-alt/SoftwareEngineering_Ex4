@@ -188,6 +188,9 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
    - `python check_car.py --drive-test 30`: short push forward; tune `throttle_min` / `throttle_full`.
    - `python check_car.py --latency`: camera pointed at the laptop screen, measures the video delay.
    - `python check_car.py --view`: live camera with detection; the car does not move.
+   - **Calibrate the camera** (once per car): car on a straight part of the track, `check_car.py --view`,
+     press `P` 3–5 times, then `python calibrate_camera.py recordings/<date>_check/picture_*.jpg --write`.
+     Each car's camera sits differently; without this the line is often not found.
 3. `python run_car.py --max-speed 40`: autonomous driving. **Starts stopped**; `Space` start/stop,
    `Q` stop and quit. Everything is recorded to `recordings/`.
 

@@ -171,7 +171,8 @@ class LaneDetector:
             num_dashes=len(chain),
             camera=(g.cx * inv, g.yh * inv, g.f * inv),
             debug={"bev": bev, "mask": mask, "edge_mask": edge_mask, "ground": g,
-                   "chain": [d.contour for d in chain]},
+                   "chain": [d.contour for d in chain],
+                   "chain_centers": [d.center.copy() for d in chain]},
         )
 
     # ------------------------------------------------------------ bird's-eye view
@@ -183,17 +184,19 @@ class LaneDetector:
         return bev, valid
 
     def _surface(self, bev: np.ndarray, valid: np.ndarray) -> str:
-        """Board = a large part of the floor view is bright and colorless (white board).
-        On the mat only the thin lines are white, so that fraction stays small."""
+        """Board or mat, from the median brightness of the floor view (smoothed over frames).
+
+        The mat is dark (brightness ~50); a white board is much brighter even when the camera
+        makes it look grey (~115-160), and so is the floor around a board. The lines themselves
+        are a small part of the view, so they hardly move the median."""
         cfg = self.cfg
         if cfg.track in ("board", "mat"):
             return cfg.track
-        hsv = cv2.cvtColor(bev, cv2.COLOR_BGR2HSV)[valid > 0]
-        if hsv.size == 0:
-            return "board" if (self._brightness or 1.0) >= cfg.board_white_fraction else "mat"
-        white = float(np.mean((hsv[:, 2] > cfg.auto_bright_threshold) & (hsv[:, 1] < 60)))
-        self._brightness = white if self._brightness is None else 0.9 * self._brightness + 0.1 * white
-        return "board" if self._brightness >= cfg.board_white_fraction else "mat"
+        v = cv2.cvtColor(bev, cv2.COLOR_BGR2HSV)[:, :, 2][valid > 0]
+        if v.size:
+            med = float(np.median(v))
+            self._brightness = med if self._brightness is None else 0.9 * self._brightness + 0.1 * med
+        return "board" if (self._brightness or 255.0) > cfg.auto_bright_threshold else "mat"
 
     def _line_mask(self, gray, bev, valid, surface) -> np.ndarray:
         cfg = self.cfg

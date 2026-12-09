@@ -32,7 +32,7 @@ import numpy as np
 from src.car.link import CarLink
 from src.car.protocol import percent_to_bytes
 from src.car.video import LatestFrameSource
-from src.config import load_config
+from src.config import load_config, use_car_camera
 from src.core.pipeline import Pipeline
 from src.core.recorder import new_run_dir
 
@@ -246,7 +246,7 @@ def main() -> None:
     ap.add_argument("--drive-test", type=float, metavar="SPEED")
     ap.add_argument("--latency", action="store_true")
     args = ap.parse_args()
-    full = load_config(args.config)
+    full = use_car_camera(load_config(args.config))
     cfg = full.car
     if args.video:  # no car: keep commands on this computer
         cfg.ip, cfg.control_port = "127.0.0.1", 23458

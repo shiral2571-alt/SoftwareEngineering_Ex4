@@ -98,3 +98,33 @@ gentler than the race track.
 from the road on two tracks (8 runs, 30 s each). When the line was out of view, the car searched
 (slow circle toward the side last seen), found the dashed line within 0–2 s in every run, and then
 kept driving laps (in whichever direction it found the road). Before this change the car just stopped.
+
+## Real car, first track session (2026-12-09)
+
+Friend's car (WiFi `WL_FPV_CAR_64899719`, camera 1280x720 @ 30 fps), hand-drawn board track.
+Connection: video 31 fps, largest gap ~0.25 s, processing 7–9 ms/frame, no watchdog stops.
+Manual driving worked. **Autonomous driving did not:** the dashed line was found in only 22–51 % of frames.
+
+**Two causes, found from the recordings:**
+1. **Camera model.** This car's camera horizon is at **0.595** of the image height (course videos: 0.50).
+   With the wrong horizon the bird's-eye view is distorted, so dash sizes and link distances do not
+   fit. Measured with the new `calibrate_camera.py` (vanishing point of the road edges + dash spacing):
+   horizon 0.595, focal 0.46, road width 3.19 camera heights (the track's proportions match the
+   course boards: 3.0).
+2. **Board seen as mat.** Through this camera the white board looks grey (brightness 115–160), so the
+   old rule ("enough bright white pixels") chose *mat* and searched for white lines. New rule: board
+   if the median floor brightness > 85 (mat ≈ 50).
+
+Re-running detection offline on the same recordings (dashed line found):
+
+| Recording | On the car | After both fixes |
+|---|---|---|
+| 172342 (limit 30 %) | 51.2 % | **95.1 %** |
+| 172408 | 21.6 % | **71.9 %** |
+| 172612 (limit 50 %) | 49.4 % | **86.5 %** |
+| 172658 | 43.2 % | **72.8 %** |
+
+The rest are mostly frames off the track, carried by hand, or looking across a turn.
+Course videos after the brightness rule: board 91.8–100 % (was 83.9–99.2 %), mat 82–83 % (was 85–89 %).
+
+**Not yet verified:** autonomous driving on the car with the calibration (next session).

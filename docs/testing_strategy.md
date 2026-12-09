@@ -27,7 +27,7 @@ scarce (shared cars, batteries, track availability) and mistakes on the car can 
 
 ### Level 1: unit and integration tests (automatic)
 
-Run: `python -m pytest` (about 15 s, 70 tests). No car, no video files, no network needed: test inputs
+Run: `python -m pytest` (about 15 s, 76 tests). No car, no video files, no network needed: test inputs
 are generated (`tests/synthetic.py` draws FPV road frames with the same camera model as the
 detector; the car is replaced by a local UDP listener; video files are written on the fly).
 
@@ -42,6 +42,7 @@ detector; the car is replaced by a local UDP listener; video files are written o
 | `test_manual.py` | 4 | keyboard driving keys; manual command overrides the algorithm, which still runs | (testing tool) |
 | `test_car.py` | 13 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse; disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
 | `test_webapp.py` | 10 | page has START/STOP/limits; start drives, stop stops; each run recorded; speed limit; **phone disconnect stops the car**; **an error in the loop stops the car** and is shown; MJPEG frames; laps from Start | FR-20..FR-24a, NFR-4 |
+| `test_calibrate.py` | 6 | recovers known cameras (horizon, focal, road width) from synthetic pictures; wrong model distorts floor sizes; car camera applied only when asked | per-car calibration |
 | `test_smoke.py` | 1 | dependencies import | – |
 
 Rules for writing tests:
@@ -86,7 +87,7 @@ Each step only after the previous one passed. Everything is recorded in `recordi
 | Step | Command | Check |
 |---|---|---|
 | 1 Connection | `python check_car.py` | network, video ≥ 15 fps, gaps < 0.3 s, snapshot, stop packets |
-| 2 Camera on track | `python check_car.py --view` | yellow line on the dashed line; camera model (horizon, focal) fits |
+| 2 Camera on track | `python check_car.py --view`, `P` on a straight part, `python calibrate_camera.py ... --write` | road width ≈ 3 h; then the yellow line sits on the dashed line |
 | 3 Steering | `python check_car.py --steer-test` (car lifted) | left = left, right = right |
 | 4 Throttle | `python check_car.py --drive-test 30` | moves forward, not backward; tune `throttle_min` |
 | 5 Latency | `python check_car.py --latency` | measured; copied into the simulator (`latency_frames`) and re-run the benchmark |
@@ -172,7 +173,7 @@ banner when the laptop is gone.
 |---|---|
 | Detection correctness on real videos is checked by eye only | hand-labelled frame set (planned) |
 | Simulator car not yet calibrated to the real car (speed per %, max wheel angle, latency) | measure with check_car / recordings, then re-run the benchmark |
-| Camera model fitted on the course videos; the real car's camera may differ | check on the track with `--view`; refit horizon/focal from a straight-road recording |
+| Each car's camera differs (it did: horizon 0.595 vs 0.5) | `calibrate_camera.py` per car, stored in `[car]` |
 | Mat detection weaker than board | race is expected on the board; keep mat in the benchmark |
 | Car WiFi accepts one client; campus WiFi isolates devices | USB tethering / second adapter / hotspot (README) |
 | High speed + latency fails in the simulator | race speed chosen from the real-car tests, not higher |
