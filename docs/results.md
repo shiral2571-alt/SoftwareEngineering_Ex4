@@ -168,3 +168,7 @@ So a rough estimate (circle diameters by eye) is enough.
   - Drive `195045`: the car was mostly off the board (grey floor, nothing to detect).
   - Drive `195231`: dashed line found in 74 % of frames (77 % offline with the new calibration). It follows the lane.
 - **Throttle test** was not completed, so `throttle_min` is still the default.
+- **Steering per side (top-down video of the circle test):** the car was tracked in 1022 of 1084 frames, and a circle was fitted to each turn.
+  - Right turn (clockwise, driven first): radius 81 px.
+  - Left turn: radius 101 px.
+  - So left is about 20 % weaker: `steer_strength_left = 0.8` (= 81 / 101) in the car's file.
