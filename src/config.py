@@ -22,7 +22,7 @@ class VisionConfig:
     # Line color: "auto" (decide per frame), "board" (black lines on white), "mat" (white lines on dark).
     track: str = "auto"
     # "auto": the floor view is a board if its median brightness (HSV value, 0-255) is above this.
-    # Measured: mat ~50; boards 115-160 (course videos and the friend's car camera).
+    # Measured: mat ~50; boards 115-160 (course videos and our car's camera).
     auto_bright_threshold: int = 85
     # On the mat, line pixels must be whitish: saturation (0-255) at most this.
     mat_max_saturation: int = 70

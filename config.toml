@@ -20,8 +20,8 @@ steer_gain = 1.0      # multiplier on the pure-pursuit steering (1 = pure geomet
 ip = "172.16.11.1"
 control_port = 23458
 video_url = "rtsp://172.16.11.1/live/ch00_1"
-# Camera model of the car in use (python calibrate_camera.py). Measured 2026-12-09 on the friend's
-# car (WiFi WL_FPV_CAR_64899719, 1280x720): its horizon is lower than in the course videos (0.5).
+# Camera model of the car in use (python calibrate_camera.py). Measured 2026-12-09 on OUR team car
+# (1280x720 @ 30 fps): its horizon is lower than in the course videos (0.5). Recalibrate for another car.
 camera_horizon = 0.595
 camera_focal = 0.46
 steer_left = 0x40     # steering byte at Wheel 0 % (full left); swap with steer_right if reversed

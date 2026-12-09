@@ -130,7 +130,8 @@ Decisions so far:
   the sides, not lying on a solid line. Fallback = nearest solid line shifted half a road width; then hold; then lost.
 - **Per-car camera model:** `[car] camera_horizon / camera_focal` (calibrate_camera.py) is applied only
   when driving the car (run_car, check_car, run_web --car, `--car-camera` for recordings); `[vision]` keeps
-  the course videos' model. Friend's car (2026-12-09): horizon 0.595, focal 0.46.
+  the course videos' model. Our team car (received 2026-12-09): horizon 0.595, focal 0.46.
+  (The 2026-12-07 tests used a friend's car, 1280x720 @ 25 fps, no track: not calibrated.)
 - Board vs mat (auto): median floor brightness > 85 = board (mat ~50, boards 115-160 even when grey).
 - Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
 - Lost line (FR-13): search = slow circle toward the side the line was last seen (20 % speed, wheel 50±35 %),

@@ -101,7 +101,8 @@ kept driving laps (in whichever direction it found the road). Before this change
 
 ## Real car, first track session (2026-12-09)
 
-Friend's car (WiFi `WL_FPV_CAR_64899719`, camera 1280x720 @ 30 fps), hand-drawn board track.
+Our own team car (received that day; camera 1280x720 @ 30 fps), hand-drawn board track.
+(The 2026-12-07 tests, without a track, used a friend's car with a 25 fps camera.)
 Connection: video 31 fps, largest gap ~0.25 s, processing 7–9 ms/frame, no watchdog stops.
 Manual driving worked. **Autonomous driving did not:** the dashed line was found in only 22–51 % of frames.
 
