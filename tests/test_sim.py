@@ -121,3 +121,15 @@ def test_car_profile_applies_steering_strength():
     cfg.car.steer_strength_left = 0.5
     use_car_camera(cfg)
     assert cfg.control.steer_strength_left == 0.5 and cfg.control.steer_strength_right == 1.0
+
+
+def test_simulated_steering_dead_zone():
+    def heading_change(wheel, **kw):
+        s = sim(latency_frames=0, steer_time=0.001, **kw)
+        s.reset(start_index=0, reverse=False)
+        h0 = s.heading
+        for _ in range(10):
+            s.step(wheel, 40)
+        return s.heading - h0
+    assert abs(heading_change(65, steer_deadband=20)) < 1e-6  # 15 % from straight: wheels do not turn
+    assert heading_change(80, steer_deadband=20) > 0.05  # 30 %: they do

@@ -172,3 +172,32 @@ So a rough estimate (circle diameters by eye) is enough.
   - Right turn (clockwise, driven first): radius 81 px.
   - Left turn: radius 101 px.
   - So left is about 20 % weaker: `steer_strength_left = 0.8` (= 81 / 101) in the car's file.
+
+### "Steering should be sharper" (car WL_FPV_CAR_64898598, long drive 201502)
+
+- Throttle test done: the car moves from 0x88 (`throttle_min`), `throttle_full` 0xA8.
+- On the car the line was often far from center: median 0.77 h, 10 % of frames > 2.4 h (at the edge).
+  With the line 0.3–1.0 h to the side the controller sent only 12–20 % steering; beyond 1 h, full lock.
+  In the simulator the same controller stays 0.09 h from the line, so the real car responds differently.
+- Simply steering sharper (shorter lookahead / higher gain) makes it **worse** in the simulator with
+  latency (0.09 -> 0.30 h, oscillation).
+- Likely cause: toy-car steering is not proportional; small commands do not turn the wheels (dead zone).
+  Simulated car with a 25 % dead zone:
+
+| Controller | Passed | Mean distance from line |
+|---|---|---|
+| no compensation | **0 / 6** | 4.87 h (leaves the road) |
+| `steer_min = 25` (matches) | **6 / 6** | **0.09 h** |
+| `steer_min = 35` (too much) | 3 / 6 | 0.59 h |
+| `steer_min = 25` on a car without dead zone | 5 / 6 | 0.52 h |
+
+  So `steer_min` must be measured per car: `check_car.py --steer-deadzone --write`. **Not yet measured
+  on the real car.**
+
+### Drive with steer_min = 10 (2026-12-09, 204854)
+
+Dead zone measured with the car lifted: wheels move from 8 % (right) / 12 % (left) -> `steer_min = 10`.
+Position error at the car (line offset at 2.1 h): median **0.26 h** (was 0.65 h), but still ~18 % of
+frames at/over the road edge. Most departures: the sharp ~90 deg right corner, where the steering was only
+61 % one second before; the car turns in too late. 90 deg corners are possible on this car with full lock
+early enough (user); some corners of the current board are not possible at all.

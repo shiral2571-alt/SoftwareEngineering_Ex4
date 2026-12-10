@@ -11,6 +11,7 @@ Extra tests:
     python check_car.py --steer-test      lift the car! wheels turn left, straight, right (no throttle)
     python check_car.py --drive-test 30   short push forward at Speed 30 % for 0.5 s (asks first)
     python check_car.py --throttle-test   find the smallest throttle that moves THIS car (+ --write)
+    python check_car.py --steer-deadzone  lift the car: from which steering % the wheels turn (+ --write)
     python check_car.py --latency         point the camera at the laptop screen: measures video delay
     python check_car.py --video data/4.mp4   try the whole check without a car (video from a file)
 
@@ -225,6 +226,62 @@ def throttle_test(cfg, car_name: str | None, write: bool, cars_dir: Path | None 
         say(WARN, "Unknown car (not on its WiFi?): not written. Use --car NAME.")
 
 
+def _ramp_until_enter(link, label: str, wheels: list[float], step_s: float) -> float | None:
+    """Send each wheel % (speed 0) for step_s seconds; return the one at which Enter was pressed."""
+    import threading
+
+    pressed = threading.Event()
+    threading.Thread(target=lambda: (input(), pressed.set()), daemon=True).start()
+    for wheel in wheels:
+        print(f"       {label}: Wheel {wheel:.0f} % ({abs(wheel - 50):.0f} % from straight) ...", flush=True)
+        t_end = time.perf_counter() + step_s
+        while time.perf_counter() < t_end and not pressed.is_set():
+            link.set(wheel, 0)
+            time.sleep(0.04)
+        if pressed.is_set():
+            return wheel
+    return None
+
+
+def steer_deadzone_test(cfg, car_name: str | None, write: bool, cars_dir: Path | None = None,
+                        step_s: float = 1.0) -> None:
+    """Steering dead zone: turn the wheel command up slowly until the front wheels visibly move."""
+    print("\n--- Steering dead zone test: LIFT THE CAR so the wheels are in the air ---")
+    print("       The steering command grows a little every second, first to the right, then to the left.")
+    print("       Watch the FRONT WHEELS and press Enter AS SOON AS they start to turn.")
+    if input("       Type 'yes' to start: ").strip().lower() != "yes":
+        print("       Skipped.")
+        return
+    found = {}
+    with CarLink(cfg) as link:
+        link.arm()
+        for side, sign in (("right", 1), ("left", -1)):
+            steps = [50 + sign * k for k in range(4, 51, 4)]
+            w = _ramp_until_enter(link, side, steps, step_s)
+            found[side] = None if w is None else abs(w - 50)
+            t_end = time.perf_counter() + 0.6  # back to straight before the other side
+            while time.perf_counter() < t_end:
+                link.set(50, 0)
+                time.sleep(0.04)
+            if w is not None and side == "right":
+                input("       Now the LEFT side. Press Enter to start...")
+        link.disarm()
+    if found.get("right") is None or found.get("left") is None:
+        say(WARN, "Enter was not pressed for both sides. Retry.")
+        return
+    dz = round((found["right"] + found["left"]) / 2)
+    say(OK, f"The wheels start to turn at {found['right']:.0f} % (right) and {found['left']:.0f} % (left).")
+    print(f"       steer_min = {dz}  (every steering command will start from {dz} % from straight)")
+    if dz <= 4:
+        print("       Small dead zone: steer_min is not needed for this car.")
+    if write and car_name:
+        from src.car.profile import CARS_DIR, write_values
+        path = write_values(car_name, {"steer_min": str(dz)}, cars_dir or CARS_DIR)
+        print(f"       Written to {path} (this car's calibration).")
+    elif write:
+        say(WARN, "Unknown car (not on its WiFi?): not written. Use --car NAME.")
+
+
 def latency_test(src: LatestFrameSource, flips: int = 8) -> None:
     """Flash the laptop screen black/white; the car's camera watches it; time until the video changes."""
     print("\n--- Latency test: point the car's camera at this laptop's screen (close, filling the view) ---")
@@ -294,7 +351,8 @@ def main() -> None:
     ap.add_argument("--steer-test", action="store_true")
     ap.add_argument("--drive-test", type=float, metavar="SPEED")
     ap.add_argument("--throttle-test", action="store_true", help="find the smallest throttle that moves the car")
-    ap.add_argument("--write", action="store_true", help="with --throttle-test: save the result in this car's file")
+    ap.add_argument("--steer-deadzone", action="store_true", help="find the steering dead zone (car lifted)")
+    ap.add_argument("--write", action="store_true", help="with --throttle-test / --steer-deadzone: save in this car's file")
     ap.add_argument("--car", help="car name (its WiFi name); default: the WiFi the laptop is connected to")
     ap.add_argument("--latency", action="store_true")
     args = ap.parse_args()
@@ -322,6 +380,8 @@ def main() -> None:
             drive_test(cfg, args.drive_test)
         if args.throttle_test:
             throttle_test(cfg, car_name, args.write)
+        if args.steer_deadzone:
+            steer_deadzone_test(cfg, car_name, args.write)
         if src and args.latency:
             latency_test(src)
         if src and args.view:

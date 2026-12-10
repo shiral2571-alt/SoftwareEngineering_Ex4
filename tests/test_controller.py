@@ -91,3 +91,16 @@ def test_weak_left_steering_is_compensated():
     assert weak.speed <= normal.speed  # and slower, since it is closer to its limit
     right = Controller(ControlConfig(steer_strength_left=0.5)).update(lane_to(1.0), 0.04)
     assert right.wheel - 50 == pytest.approx(50 - normal.wheel, abs=0.2)  # right side unchanged
+
+
+def test_steer_min_jumps_over_the_dead_zone():
+    plain = Controller(ControlConfig()).update(lane_to(0.3), 0.04)
+    jump = Controller(ControlConfig(steer_min=25)).update(lane_to(0.3), 0.04)
+    small = abs(plain.wheel - 50)
+    assert 1 < small < 25
+    assert abs(jump.wheel - 50) == pytest.approx(25 + small * 25 / 50, abs=0.2)  # starts from 25 %
+    assert Controller(ControlConfig(steer_min=25)).update(lane_to(0.0), 0.04).wheel == 50  # straight stays straight
+    for x in (1.0, 2.0, 3.0):  # stronger errors: more steering, never beyond full lock
+        hard = Controller(ControlConfig(steer_min=25)).update(lane_to(x, z=3.0), 0.04)
+        soft = Controller(ControlConfig()).update(lane_to(x, z=3.0), 0.04)
+        assert soft.wheel < hard.wheel <= 100

@@ -192,6 +192,9 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
    - `python check_car.py --throttle-test --write`: **car on the track**; the throttle rises every second,
      press Enter as soon as the car moves. Sets `throttle_min` (if it is too low the car stands still and
      cannot steer: it looks like "steering does not work").
+   - `python check_car.py --steer-deadzone --write`: **car lifted**; the steering command grows every
+     second, press Enter when the front wheels start to turn (right, then left). Toy cars often ignore
+     small steering commands; `steer_min` makes every correction start from there ("steer hard until aligned").
    - `python check_car.py --drive-test 30`: short push forward to check.
    - **Steering per side**: `run_car.py`, `M`, hold `W`+`A` then `W`+`D` and compare the circles. Many
      course cars turn weaker to one side. Left circle twice as big as the right one ->
