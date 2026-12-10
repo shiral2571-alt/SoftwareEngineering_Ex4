@@ -21,9 +21,9 @@ class VisionConfig:
     work_width: int = 480
     # Line color: "auto" (decide per frame), "board" (black lines on white), "mat" (white lines on dark).
     track: str = "auto"
-    # "auto": the floor view is a board if at least this fraction of it is bright and colorless.
-    auto_bright_threshold: int = 150  # "bright" = HSV value above this
-    board_white_fraction: float = 0.3
+    # "auto": the floor view is a board if its median brightness (HSV value, 0-255) is above this.
+    # Measured: mat ~50; boards 115-160 (course videos and our car's camera).
+    auto_bright_threshold: int = 85
     # On the mat, line pixels must be whitish: saturation (0-255) at most this.
     mat_max_saturation: int = 70
 
@@ -134,6 +134,11 @@ class CarConfig:
     control_port: int = 23458
     video_url: str = "rtsp://172.16.11.1/live/ch00_1"
     rtsp_transport: str = ""  # "" = FFmpeg default, or "udp" / "tcp" if the stream is unreliable
+    # This car's camera model (from `python calibrate_camera.py`); 0 = use [vision] horizon / focal.
+    # Applied only when driving the car (run_car, check_car, run_web --car), so the course videos
+    # keep their own camera model.
+    camera_horizon: float = 0.0
+    camera_focal: float = 0.0
     # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
     base_packet: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
     steering_byte: int = 9
@@ -190,6 +195,15 @@ def _apply(obj, values: dict) -> None:
     unknown = set(values) - {f.name for f in fields(obj)}
     if unknown:
         raise ValueError(f"Unknown config keys in [{type(obj).__name__}]: {sorted(unknown)}")
+
+
+def use_car_camera(cfg: Config) -> Config:
+    """Switch the detector to the car's calibrated camera model ([car] camera_horizon / camera_focal)."""
+    if cfg.car.camera_horizon > 0:
+        cfg.vision.horizon = cfg.car.camera_horizon
+    if cfg.car.camera_focal > 0:
+        cfg.vision.focal = cfg.car.camera_focal
+    return cfg
 
 
 def load_config(path: str | Path | None = None) -> Config:

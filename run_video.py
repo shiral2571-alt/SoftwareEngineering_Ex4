@@ -22,7 +22,7 @@ from pathlib import Path
 
 import cv2
 
-from src.config import load_config
+from src.config import load_config, use_car_camera
 from src.core.pipeline import Pipeline
 from src.core.recorder import Recorder, new_run_dir
 from src.core.sources import VideoFileSource
@@ -98,9 +98,13 @@ def main() -> None:
     ap.add_argument("--no-show", action="store_true", help="don't open a window; process as fast as possible")
     ap.add_argument("--no-record", action="store_true", help="don't save videos and CSV")
     ap.add_argument("--lines", action="store_true", help="show a bird's-eye mini-map of the detected lines")
+    ap.add_argument("--car-camera", action="store_true",
+                    help="video recorded by our car: use its camera model ([car] camera_horizon/focal)")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
+    if args.car_camera:
+        use_car_camera(cfg)
     if args.track:
         cfg.vision.track = args.track
     paths = [Path(p) for pattern in args.videos for p in (glob.glob(pattern) or [pattern])]

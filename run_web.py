@@ -16,7 +16,7 @@ import argparse
 import logging
 import socket
 
-from src.config import load_config
+from src.config import load_config, use_car_camera
 from src.webapp.server import create_app
 from src.webapp.session import CarBackend, DriveSession, SimBackend, VideoBackend
 
@@ -55,8 +55,12 @@ def main() -> None:
     ap.add_argument("--config", help="config TOML file (default: config.toml)")
     ap.add_argument("--port", type=int, help="web port (default: [web] port = 5000)")
     ap.add_argument("--no-record", action="store_true")
+    ap.add_argument("--car-camera", action="store_true",
+                    help="with --video: use the car's camera model ([car] camera_horizon/focal)")
     args = ap.parse_args()
     cfg = load_config(args.config)
+    if args.car or args.car_camera:
+        use_car_camera(cfg)
     port = args.port or cfg.web.port
 
     try:

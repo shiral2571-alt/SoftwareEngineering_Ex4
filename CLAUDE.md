@@ -50,6 +50,7 @@ src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.
 src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
 src/config.py  all parameters + defaults; config.toml (repo root) overrides them
 run_video.py   stage 2 entry point: run the pipeline on recorded videos
+calibrate_camera.py  per-car camera model (horizon, focal) from straight-road pictures -> [car] in config.toml
 check_car.py   real car: connection check (network, video, snapshot, steer/drive/latency tests)
 run_car.py     real car: autonomous driving, starts stopped (Space), records everything
 run_web.py     phone web app: --car / --video FILE / (default) simulator; prints the phone URL
@@ -117,7 +118,8 @@ This file is the shared memory between both machines – keep it current, keep i
 - [x] Stage 6 – phone web app (`run_web.py`): Start/Stop, speed limit, live MJPEG view, status; records each
   Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
 - [~] Stage 7 – car adapter + check_car.py + run_car.py done (tested with a fake car / video files only).
-  Still: calibrate on the real car (steer/throttle bytes, latency), races, recorded demo, conclusions.
+  First track session 2026-12-09: manual OK; auto failed (wrong camera model + board seen as mat) -> fixed
+  offline (docs/results.md). Still: verify auto on the car, latency, races, recorded demo, conclusions.
 
 Decisions so far:
 - Python >= 3.11 (uses tomllib). Tests use synthetic frames (tests/synthetic.py), not the videos.
@@ -126,6 +128,11 @@ Decisions so far:
   1.4 h; mat: road 5.6 h, period 2.0 h. Black-hat/top-hat finds lines of either color; dash-size blobs are
   chained; chains are scored by start near car / last line, length, solid lines half a road width to
   the sides, not lying on a solid line. Fallback = nearest solid line shifted half a road width; then hold; then lost.
+- **Per-car camera model:** `[car] camera_horizon / camera_focal` (calibrate_camera.py) is applied only
+  when driving the car (run_car, check_car, run_web --car, `--car-camera` for recordings); `[vision]` keeps
+  the course videos' model. Our team car (received 2026-12-09): horizon 0.595, focal 0.46.
+  (The 2026-12-07 tests used a friend's car, 1280x720 @ 25 fps, no track: not calibrated.)
+- Board vs mat (auto): median floor brightness > 85 = board (mat ~50, boards 115-160 even when grey).
 - Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
 - Lost line (FR-13): search = slow circle toward the side the line was last seen (20 % speed, wheel 50±35 %),
   stop after 8 s. Sim laps count in either direction (the car may come back the other way).

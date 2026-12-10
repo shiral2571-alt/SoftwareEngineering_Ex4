@@ -42,11 +42,15 @@ def _floor_canvas(board, shift, curve, dashes, edges):
     return canvas
 
 
-def track_frame(w=480, h=270, center_shift=0.0, board=True, dashes=True, edges=True, curve=0.0):
+def track_frame(w=480, h=270, center_shift=0.0, board=True, dashes=True, edges=True, curve=0.0,
+                horizon=None, focal=None):
     """FPV frame of a road. center_shift: lateral offset of the middle line in h (+ = right).
-    curve: the middle line bends as x = shift + curve * z^2."""
+    curve: the middle line bends as x = shift + curve * z^2. horizon/focal: camera model
+    (fractions of height/width), default = the detector's."""
     cfg = VisionConfig()
-    cx, yh, f = cfg.camera_x * w, cfg.horizon * h, cfg.focal * w
+    cx = cfg.camera_x * w
+    yh = (horizon if horizon is not None else cfg.horizon) * h
+    f = (focal if focal is not None else cfg.focal) * w
     canvas = _floor_canvas(board, center_shift, curve, dashes, edges)
     # image pixel -> floor (X, Z) -> canvas pixel
     img_to_ground = np.array([[1, 0, -cx], [0, 0, f], [0, 1, -yh]], float)
