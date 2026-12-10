@@ -132,6 +132,8 @@ Decisions so far:
   when driving the car (run_car, check_car, run_web --car, `--car-camera` for recordings); `[vision]` keeps
   the course videos' model. Our team car (received 2026-12-09): horizon 0.595, focal 0.46.
   (The 2026-12-07 tests used a friend's car, 1280x720 @ 25 fps, no track: not calibrated.)
+- If the car seems not to steer: check it MOVES at that speed. throttle_min from the course car (0x84) was
+  too low for ours -> `check_car.py --throttle-test --write`.
 - Board vs mat (auto): median floor brightness > 85 = board (mat ~50, boards 115-160 even when grey).
 - Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
 - Lost line (FR-13): search = slow circle toward the side the line was last seen (20 % speed, wheel 50±35 %),
@@ -140,6 +142,11 @@ Decisions so far:
   camera 1 h ahead of the axle, max wheel angle 30 deg - calibrate on the real car); speed drops in turns.
 - Simulator car defaults (to calibrate on the real car): 20 h/s at Speed 100 %, 2 frames (80 ms) latency.
   Known limit: at Speed 90 % with 160 ms latency the controller fails - tune in stage 5.
+- Speed: `--max-speed` / `+` `-` keys / phone buttons set the **real top speed** (Controller.set_speed_limit scales
+  the whole profile: straights = limit, sharp turns = half). Default limit = [control] max_speed (60).
+- Manual driving (sim + car, testing only): hold W/S forward/backward, A/D steer; release = stop/straight.
+  Windows reads real key state (GetAsyncKeyState, only with our window in front). Reverse only in manual:
+  `allow_reverse` in protocol/link; autonomous commands can never reverse.
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.

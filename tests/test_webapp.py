@@ -33,7 +33,7 @@ def web(tmp_path):
 def test_page_has_big_controls(web):
     _, client = web
     html = client.get("/").get_data(as_text=True)
-    for word in ("START", "STOP", "Speed limit", 'src="/video"'):
+    for word in ("START", "STOP", "Speed limit", 'src="/video"', 'id="minus"', 'id="plus"'):
         assert word in html
 
 

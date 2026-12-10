@@ -192,3 +192,51 @@ def test_video_to_pipeline_to_car(car, tmp_path):
         time.sleep(0.1)
     steering = [p[9] for _, p in car.packets if p[10] != 0x80]
     assert steering and all(s > 0x80 for s in steering)  # steers right, toward the line
+
+
+def test_reverse_only_when_allowed():
+    c = CarConfig()
+    assert percent_to_bytes(50, -50, c)[1] == c.throttle_stop  # autonomous: negative speed = stop
+    t = percent_to_bytes(50, -50, c, allow_reverse=True)[1]
+    assert c.throttle_reverse_full < t < c.throttle_stop  # manual: backward
+    assert percent_to_bytes(50, -100, c, allow_reverse=True)[1] == c.throttle_reverse_full
+
+
+def test_link_reverses_only_in_manual(car):
+    with link_to(car) as link:
+        link.arm()
+        link.set(50, -40)  # autonomous command: must not reverse
+        time.sleep(0.12)
+        n = len(car.packets)
+        link.set(50, -40, allow_reverse=True)  # manual
+        time.sleep(0.12)
+    auto = [p[10] for _, p in car.packets[:n]]
+    manual = [p[10] for _, p in car.packets[n:-10]]
+    assert all(t >= 0x80 for t in auto)
+    assert any(t < 0x80 for t in manual)
+
+
+def test_throttle_test_finds_the_moving_byte_and_writes_config(car, tmp_path, monkeypatch):
+    import builtins
+    import check_car
+
+    answers = iter(["yes"])
+
+    def fake_input(prompt=""):
+        try:
+            return next(answers)
+        except StopIteration:  # the "car moved" Enter, pressed during the 3rd throttle step
+            time.sleep(2.4)
+            return ""
+
+    monkeypatch.setattr(builtins, "input", fake_input)
+    cfg_file = tmp_path / "config.toml"
+    cfg_file.write_text("[car]\nthrottle_min = 0x84   # old\nthrottle_full = 0xA0\n", encoding="utf-8")
+    cfg = CarConfig(ip="127.0.0.1", control_port=car.port)
+    check_car.throttle_test(cfg, write=True, config_path=cfg_file)
+    text = cfg_file.read_text(encoding="utf-8")
+    assert "throttle_min = 0x86" in text  # 0x82, 0x84, then 0x86 when Enter came
+    assert "throttle_full = 0xA6" in text
+    sent = sorted({p[10] for _, p in car.packets if p[10] > 0x80})
+    assert sent[:3] == [0x82, 0x84, 0x86] and max(sent) == 0x86
+    assert car.packets[-1][1][10] == 0x80  # stopped at the end

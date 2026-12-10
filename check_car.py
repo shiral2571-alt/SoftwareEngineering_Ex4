@@ -10,6 +10,7 @@ Extra tests:
     python check_car.py --view            live camera + detection overlay (the car does NOT move)
     python check_car.py --steer-test      lift the car! wheels turn left, straight, right (no throttle)
     python check_car.py --drive-test 30   short push forward at Speed 30 % for 0.5 s (asks first)
+    python check_car.py --throttle-test   find the smallest throttle that moves THIS car (+ --write)
     python check_car.py --latency         point the camera at the laptop screen: measures video delay
     python check_car.py --video data/4.mp4   try the whole check without a car (video from a file)
 
@@ -176,6 +177,61 @@ def drive_test(cfg, speed: float) -> None:
     print("       direction is reversed on this car (throttle_min/throttle_full must be below throttle_stop).")
 
 
+def set_config_value(path: Path, key: str, value: str) -> None:
+    """Replace `key = ...` in config.toml (or add it under [car])."""
+    import re
+    text = path.read_text(encoding="utf-8")
+    if re.search(rf"^{key}\s*=", text, flags=re.M):
+        text = re.sub(rf"^{key}\s*=.*$", f"{key} = {value}", text, flags=re.M)
+    else:
+        text = re.sub(r"^\[car\]\s*$", f"[car]\n{key} = {value}", text, count=1, flags=re.M)
+    path.write_text(text, encoding="utf-8")
+
+
+def throttle_test(cfg, write: bool, config_path: Path) -> None:
+    """Raise the throttle step by step; the user presses Enter when the car starts to move."""
+    import copy
+    import threading
+
+    print("\n--- Throttle test: find the smallest throttle that moves this car ---")
+    print("       Put the car ON THE TRACK (same floor as for driving) with 1-2 m free in front.")
+    print("       The throttle goes up a little every second. Press Enter AS SOON AS the car moves.")
+    if input("       Type 'yes' to start: ").strip().lower() != "yes":
+        print("       Skipped.")
+        return
+    moved = threading.Event()
+    threading.Thread(target=lambda: (input(), moved.set()), daemon=True).start()
+    found = None
+    top = min(0xC0, cfg.throttle_stop + 0x40)
+    with CarLink(cfg) as link:
+        link.arm()
+        for byte in range(cfg.throttle_stop + 2, top + 1, 2):
+            one = copy.copy(cfg)
+            one.throttle_min = one.throttle_full = byte  # Speed 100 % = exactly this byte
+            link.cfg = one
+            print(f"       throttle 0x{byte:02X} ...", flush=True)
+            t_end = time.perf_counter() + 1.0
+            while time.perf_counter() < t_end and not moved.is_set():
+                link.set(50, 100)
+                time.sleep(0.04)
+            if moved.is_set():
+                found = byte
+                break
+        link.disarm()
+        link.cfg = cfg
+    if found is None:
+        say(WARN, f"The car did not move up to 0x{top:02X} (or Enter was not pressed). Charge the battery and retry.")
+        return
+    full = max(cfg.throttle_full, min(0xFF, found + 0x20))
+    say(OK, f"The car starts moving at throttle 0x{found:02X}.")
+    print("       In config.toml under [car]:")
+    print(f"throttle_min = 0x{found:02X}\nthrottle_full = 0x{full:02X}")
+    if write:
+        set_config_value(config_path, "throttle_min", f"0x{found:02X}")
+        set_config_value(config_path, "throttle_full", f"0x{full:02X}")
+        print(f"       Written to {config_path}.")
+
+
 def latency_test(src: LatestFrameSource, flips: int = 8) -> None:
     """Flash the laptop screen black/white; the car's camera watches it; time until the video changes."""
     print("\n--- Latency test: point the car's camera at this laptop's screen (close, filling the view) ---")
@@ -244,6 +300,8 @@ def main() -> None:
     ap.add_argument("--view", action="store_true")
     ap.add_argument("--steer-test", action="store_true")
     ap.add_argument("--drive-test", type=float, metavar="SPEED")
+    ap.add_argument("--throttle-test", action="store_true", help="find the smallest throttle that moves the car")
+    ap.add_argument("--write", action="store_true", help="with --throttle-test: write the result to config.toml")
     ap.add_argument("--latency", action="store_true")
     args = ap.parse_args()
     full = use_car_camera(load_config(args.config))
@@ -263,6 +321,9 @@ def main() -> None:
             steer_test(cfg)
         if args.drive_test is not None:
             drive_test(cfg, args.drive_test)
+        if args.throttle_test:
+            from src.config import DEFAULT_CONFIG_PATH
+            throttle_test(cfg, args.write, Path(args.config) if args.config else DEFAULT_CONFIG_PATH)
         if src and args.latency:
             latency_test(src)
         if src and args.view:

@@ -65,3 +65,18 @@ def test_target_point_picks_first_point_far_enough():
     path = [(0, 1), (0, 3), (0, 6)]
     assert target_point(path, (0, 0), 2) == (0, 3)
     assert target_point(path, (0, 0), 50) == (0, 6)
+
+
+def test_speed_limit_sets_the_real_top_speed_and_keeps_slowing_in_turns():
+    ctl = Controller(ControlConfig())  # default profile: 60 % straight, 30 % sharp turns
+    ctl.set_speed_limit(100)
+    fast_straight = ctl.update(lane_to(0.0), 0.04).speed
+    ctl2 = Controller(ControlConfig())
+    ctl2.set_speed_limit(100)
+    turn = ctl2.update(lane_to(3.0, z=3.0), 0.04).speed
+    assert fast_straight == 100
+    assert 45 <= turn < 100  # still slower in a sharp turn
+    slow = Controller(ControlConfig())
+    slow.set_speed_limit(20)
+    assert slow.update(lane_to(0.0), 0.04).speed == 20
+    assert slow.speed_limit == 20

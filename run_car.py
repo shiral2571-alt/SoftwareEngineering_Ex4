@@ -6,14 +6,16 @@ commands.csv (time,frame,wheel,speed), summary.json.
 
 The car starts STOPPED. Keys in the window:
     Space = start / stop autonomous driving
-    M     = manual driving (testing only, never in a race): A/D steer, W/S speed, Space = stop
+    + / - = speed limit up / down by 10 % (the real top speed; the car still slows in turns)
+    M     = manual driving on/off (testing only, never in a race). Hold W = forward, S = backward,
+            A / D = steer (arrows work too); release = stop / straight. Space = stop.
     L     = bird's-eye mini-map,  Q / Esc = stop the car and quit
 
 Safety: the car stops when you press Space or Q, when the program ends or crashes, when the video
 freezes for more than [car] video_timeout, and when the control loop stops sending (watchdog).
 
     python run_car.py
-    python run_car.py --max-speed 40        # limit the speed for the first runs
+    python run_car.py --max-speed 40        # start with a top speed of 40 % (+/- to change while driving)
     python run_car.py --video data/4.mp4    # rehearse without a car (commands go nowhere)
 """
 
@@ -30,7 +32,7 @@ import numpy as np
 from src.car.link import CarLink
 from src.car.video import LatestFrameSource
 from src.config import load_config, use_car_camera
-from src.control.manual import ManualDriver
+from src.control.manual import KeyReader, ManualDriver, key_name
 from src.core.pipeline import Pipeline
 from src.core.recorder import Recorder, new_run_dir
 
@@ -41,7 +43,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", help="config TOML file (default: config.toml)")
     ap.add_argument("--video", help="video file / URL instead of the car's camera (rehearsal)")
-    ap.add_argument("--max-speed", type=float, help="Speed limit in %% (default: [control] max_speed)")
+    ap.add_argument("--max-speed", type=float, help="top speed in %% (default: [control] max_speed); +/- change it")
     ap.add_argument("--out", default="recordings")
     ap.add_argument("--no-record", action="store_true")
     args = ap.parse_args()
@@ -57,10 +59,11 @@ def main() -> None:
         print(f"{e}\nRun `python check_car.py` to find the problem.")
         return
     pipe = Pipeline(cfg)
+    pipe.controller.set_speed_limit(limit)
     out_dir = None if args.no_record else new_run_dir(args.out, "car")
     rec = Recorder(out_dir, src.reported_fps or 25.0, src.size, save_original=True) if out_dir else None
     modes, times = Counter(), []
-    manual, driver, show_lines = False, ManualDriver(max_speed=limit), False
+    manual, driver, keys, show_lines = False, ManualDriver(), KeyReader(WINDOW), False
     start_t = last_t = None
     driving_time = 0.0
     print("Ready. The car is STOPPED. Press Space in the video window to start.")
@@ -85,10 +88,14 @@ def main() -> None:
                     driving_time += dt
                 state = ("MANUAL" if manual else "AUTO") + (" - DRIVING" if link.armed else " - STOPPED (Space)")
                 res = pipe.step(f.image, dt, fps=src.fps,
-                                extra=f"{state}  t={driving_time:4.1f}s  limit {limit:.0f}%",
-                                show_lines=show_lines, override=driver.command(dt) if manual else None)
-                link.set(res.command.wheel, res.command.speed)
-                sent_wheel, sent_speed = (res.command.wheel, min(res.command.speed, limit)) if link.armed else (50.0, 0.0)
+                                extra=f"{state}  t={driving_time:4.1f}s  limit {limit:.0f}% (+/-)",
+                                show_lines=show_lines,
+                                override=driver.command(dt, keys, limit) if manual else None)
+                link.set(res.command.wheel, res.command.speed, allow_reverse=manual)
+                speed = max(-limit, min(res.command.speed, limit))
+                if not manual:
+                    speed = max(0.0, speed)
+                sent_wheel, sent_speed = (res.command.wheel, speed) if link.armed else (50.0, 0.0)
                 times.append(res.process_ms)
                 modes[res.lane.mode] += 1
                 if rec:
@@ -96,24 +103,34 @@ def main() -> None:
 
                 cv2.imshow(WINDOW, res.overlay)
                 key = cv2.waitKeyEx(1)
-                ch = chr(key & 0xFF).lower() if 0 <= key < 256 else ""
+                keys.feed(key)
+                ch = key_name(key)
                 if ch == "q" or key == 27:
                     break
-                if manual and ch != " " and driver.handle_key(key):
-                    continue
-                if ch == " ":
+                if ch in ("+", "=", "-", "_"):
+                    limit = min(100.0, limit + 10) if ch in ("+", "=") else max(10.0, limit - 10)
+                    pipe.controller.set_speed_limit(limit)
+                    link.max_speed = limit
+                    print(f"Speed limit {limit:.0f} %")
+                elif ch == " ":
                     if link.armed:
                         link.disarm()
-                        driver.speed = 0.0
                         print("Stopped.")
-                    else:
+                    elif not manual:
                         pipe.reset()
                         link.arm()
                         print("Driving!")
+                    else:  # manual: Space stops, keys move the car again
+                        link.arm()
                 elif ch == "m":
                     manual = not manual
-                    driver = ManualDriver(max_speed=limit)
-                    print("Manual mode" if manual else "Autonomous mode")
+                    driver = ManualDriver()
+                    if manual:  # the car moves only while W / S is held
+                        link.arm()
+                        print("Manual mode: hold W/S to drive, A/D to steer.")
+                    else:
+                        link.disarm()
+                        print("Autonomous mode - STOPPED. Press Space to start.")
                 elif ch == "l":
                     show_lines = not show_lines
         finally:

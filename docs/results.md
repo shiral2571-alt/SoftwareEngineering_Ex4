@@ -129,3 +129,13 @@ The rest are mostly frames off the track, carried by hand, or looking across a t
 Course videos after the brightness rule: board 91.8–100 % (was 83.9–99.2 %), mat 82–83 % (was 85–89 %).
 
 **Not yet verified:** autonomous driving on the car with the calibration (next session).
+
+### Second drive, same day: "steering does not respond"
+
+Detection was good, but the car failed even on straight road. The CSV showed the controller **did**
+send strong steering (half the time > 26 % from straight). The video showed why nothing happened:
+in stretches with Speed 31–40 % the scene does not change for a whole second, i.e. **the car was not
+moving**. Speed 30–40 % maps to throttle bytes 0x8C–0x8F (`throttle_min` 0x84 from the course
+car), not enough to move this car on the board. A standing car cannot steer.
+Fix: `check_car.py --throttle-test --write` finds the throttle at which this car starts moving
+and sets `throttle_min` (and `throttle_full` 0x20 higher). **Not yet run on the car.**

@@ -107,7 +107,7 @@ class Simulator:
         """Apply one command (Wheel %, Speed %) for one frame."""
         cfg = self.cfg
         dt = dt or 1.0 / cfg.fps
-        self.queue.append((float(np.clip(wheel, 0, 100)), float(np.clip(speed, 0, 100))))
+        self.queue.append((float(np.clip(wheel, 0, 100)), float(np.clip(speed, -100, 100))))  # < 0: reverse
         wheel, speed = self.queue.popleft()
         steer_target = math.radians((wheel - 50.0) / 50.0 * cfg.max_steer_deg)
         speed_target = speed / 100.0 * cfg.max_speed
