@@ -1,5 +1,7 @@
 """Controller (SRS FR-11 .. FR-13, NFR-5)."""
 
+import pytest
+
 from src.config import ControlConfig
 from src.control.controller import STRAIGHT, Controller, target_point
 from src.vision.lane_detector import DASHED, LOST, LaneResult
@@ -80,3 +82,12 @@ def test_speed_limit_sets_the_real_top_speed_and_keeps_slowing_in_turns():
     slow.set_speed_limit(20)
     assert slow.update(lane_to(0.0), 0.04).speed == 20
     assert slow.speed_limit == 20
+
+
+def test_weak_left_steering_is_compensated():
+    normal = Controller(ControlConfig()).update(lane_to(-1.0), 0.04)
+    weak = Controller(ControlConfig(steer_strength_left=0.5)).update(lane_to(-1.0), 0.04)
+    assert (50 - weak.wheel) == pytest.approx(min(50.0, 2 * (50 - normal.wheel)), abs=0.2)  # twice as hard left
+    assert weak.speed <= normal.speed  # and slower, since it is closer to its limit
+    right = Controller(ControlConfig(steer_strength_left=0.5)).update(lane_to(1.0), 0.04)
+    assert right.wheel - 50 == pytest.approx(50 - normal.wheel, abs=0.2)  # right side unchanged

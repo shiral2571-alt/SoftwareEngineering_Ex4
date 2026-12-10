@@ -190,6 +190,9 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
      press Enter as soon as the car moves. Sets `throttle_min` (if it is too low the car stands still and
      cannot steer: it looks like "steering does not work").
    - `python check_car.py --drive-test 30`: short push forward to check.
+   - **Steering per side**: `run_car.py`, `M`, hold `W`+`A` then `W`+`D` and compare the circles. Many
+     course cars turn weaker to one side. Left circle twice as big as the right one ->
+     `steer_strength_left = 0.5` under `[car]` (or `steer_strength_right` for the other side).
    - `python check_car.py --latency`: camera pointed at the laptop screen, measures the video delay.
    - `python check_car.py --view`: live camera with detection; the car does not move.
    - **Calibrate the camera** (once per car): car on a straight part of the track, `check_car.py --view`,

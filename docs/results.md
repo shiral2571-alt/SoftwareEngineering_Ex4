@@ -139,3 +139,20 @@ moving**. Speed 30–40 % maps to throttle bytes 0x8C–0x8F (`throttle_min` 0x8
 car), not enough to move this car on the board. A standing car cannot steer.
 Fix: `check_car.py --throttle-test --write` finds the throttle at which this car starts moving
 and sets `throttle_min` (and `throttle_full` 0x20 higher). **Not yet run on the car.**
+
+### Cars with weaker steering to one side
+
+Testing several course cars by hand: on **none** of them is the left turn as sharp as the right
+(on some the left circle is about twice as big). The controller now knows each side's strength
+(`[car] steer_strength_left/right`) and steers harder, and slower, to the weak side. The simulator can
+reproduce such a car (`[sim] steer_scale_left/right`).
+
+Simulator, car with half-strength left steering, 10 random tracks, 60 s each:
+
+| Controller | Passed | Laps / minute |
+|---|---|---|
+| does not know (strength 1.0) | **4 / 10** | 4.7 |
+| compensates (strength 0.5) | **10 / 10** | 5.3 |
+| set 0.7 or 0.35 (measurement off) | 6 / 6 each | 5.5 |
+
+So a rough estimate (circle diameters by eye) is enough.

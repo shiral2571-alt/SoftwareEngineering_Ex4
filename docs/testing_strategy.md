@@ -27,7 +27,7 @@ scarce (shared cars, batteries, track availability) and mistakes on the car can 
 
 ### Level 1: unit and integration tests (automatic)
 
-Run: `python -m pytest` (about 15 s, 83 tests). No car, no video files, no network needed: test inputs
+Run: `python -m pytest` (about 15 s, 86 tests). No car, no video files, no network needed: test inputs
 are generated (`tests/synthetic.py` draws FPV road frames with the same camera model as the
 detector; the car is replaced by a local UDP listener; video files are written on the fly).
 
