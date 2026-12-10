@@ -16,6 +16,7 @@ import argparse
 import logging
 import socket
 
+from src.car.profile import apply_profile, choose_car, describe
 from src.config import load_config, use_car_camera
 from src.webapp.server import create_app
 from src.webapp.session import CarBackend, DriveSession, SimBackend, VideoBackend
@@ -57,9 +58,13 @@ def main() -> None:
     ap.add_argument("--no-record", action="store_true")
     ap.add_argument("--car-camera", action="store_true",
                     help="with --video: use the car's camera model ([car] camera_horizon/focal)")
+    ap.add_argument("--car-name", help="with --car: car name (its WiFi name); default: the connected WiFi")
     args = ap.parse_args()
     cfg = load_config(args.config)
-    if args.car or args.car_camera:
+    if args.car:
+        name = choose_car(args.car_name)
+        print(describe(name, apply_profile(cfg, name)))  # this car's calibration: cars/<wifi>.toml
+    elif args.car_camera:
         use_car_camera(cfg)
     port = args.port or cfg.web.port
 

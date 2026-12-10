@@ -53,6 +53,9 @@ def _long_lines(img: np.ndarray, top: float):
     for c in contours:
         if cv2.arcLength(c, False) < 0.35 * w:
             continue
+        (_, _), (rw, rh), _ = cv2.minAreaRect(c)
+        if max(rw, rh) < 0.2 * w or max(rw, rh) < 5 * max(1.0, min(rw, rh)):
+            continue  # not a long thin line (e.g. a big dash right in front of the car)
         vx, vy, x0, yy = cv2.fitLine(c, cv2.DIST_L2, 0, 0.01, 0.01).ravel()
         if abs(vy) < 0.15:  # nearly horizontal: not a line running away from the car
             continue

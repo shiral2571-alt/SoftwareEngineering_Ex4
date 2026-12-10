@@ -156,3 +156,19 @@ Simulator, car with half-strength left steering, 10 random tracks, 60 s each:
 | set 0.7 or 0.35 (measurement off) | 6 / 6 each | 5.5 |
 
 So a rough estimate (circle diameters by eye) is enough.
+
+### New car WL_FPV_CAR_64898598 (2026-12-09, evening)
+
+- **Steering:** roughly the same to both sides (chosen among the course cars for that), so `steer_strength_*` is not set.
+- **First camera calibration was wrong.** It gave horizon 0.592 and focal 0.25, with road width 2.0. A big dash right in front of the car was taken for the road's right edge.
+  - Fix: a road edge must be long (≥ 0.2 of the image width) and thin (length ≥ 5× width).
+  - Recalibrated: horizon **0.52**, focal **0.55**, road width 2.83. Checked by hand: the edges meet at 0.52.
+  - The other cameras are unchanged: previous car 0.595 / 0.46; course video 0.507 / 0.63, road width 3.19.
+- **Drives:**
+  - Drive `195045`: the car was mostly off the board (grey floor, nothing to detect).
+  - Drive `195231`: dashed line found in 74 % of frames (77 % offline with the new calibration). It follows the lane.
+- **Throttle test** was not completed, so `throttle_min` is still the default.
+- **Steering per side (top-down video of the circle test):** the car was tracked in 1022 of 1084 frames, and a circle was fitted to each turn.
+  - Right turn (clockwise, driven first): radius 81 px.
+  - Left turn: radius 101 px.
+  - So left is about 20 % weaker: `steer_strength_left = 0.8` (= 81 / 101) in the car's file.

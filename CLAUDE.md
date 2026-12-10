@@ -50,7 +50,8 @@ src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.
 src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
 src/config.py  all parameters + defaults; config.toml (repo root) overrides them
 run_video.py   stage 2 entry point: run the pipeline on recorded videos
-calibrate_camera.py  per-car camera model (horizon, focal) from straight-road pictures -> [car] in config.toml
+calibrate_camera.py  per-car camera model (horizon, focal) from straight-road pictures -> cars/<wifi>.toml
+cars/        one calibration file per car, named by its WiFi (src/car/profile.py); commit them
 check_car.py   real car: connection check (network, video, snapshot, steer/drive/latency tests)
 run_car.py     real car: autonomous driving, starts stopped (Space), records everything
 run_web.py     phone web app: --car / --video FILE / (default) simulator; prints the phone URL
@@ -128,6 +129,10 @@ Decisions so far:
   1.4 h; mat: road 5.6 h, period 2.0 h. Black-hat/top-hat finds lines of either color; dash-size blobs are
   chained; chains are scored by start near car / last line, length, solid lines half a road width to
   the sides, not lying on a solid line. Fallback = nearest solid line shifted half a road width; then hold; then lost.
+- **Per-car calibration files** `cars/<car WiFi>.toml` ([car] values: camera_horizon/focal, throttle_min/full,
+  steer_strength_left/right), picked by the connected WiFi (only if on the car's 172.16.11.x network), or
+  `--car NAME`; check_car/run_car save the WiFi name as car.txt in each run folder so calibrate_camera
+  works offline. config.toml [car] keeps only course defaults. Every car steers/sees a bit differently.
 - **Per-car camera model:** `[car] camera_horizon / camera_focal` (calibrate_camera.py) is applied only
   when driving the car (run_car, check_car, run_web --car, `--car-camera` for recordings); `[vision]` keeps
   the course videos' model. Our team car (received 2026-12-09): horizon 0.595, focal 0.46.

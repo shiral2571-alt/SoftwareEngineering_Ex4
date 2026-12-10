@@ -33,7 +33,8 @@ import numpy as np
 from src.car.link import CarLink
 from src.car.protocol import percent_to_bytes
 from src.car.video import LatestFrameSource
-from src.config import load_config, use_car_camera
+from src.car.profile import CAR_FILE, apply_profile, choose_car, describe
+from src.config import load_config
 from src.core.pipeline import Pipeline
 from src.core.recorder import new_run_dir
 
@@ -177,18 +178,7 @@ def drive_test(cfg, speed: float) -> None:
     print("       direction is reversed on this car (throttle_min/throttle_full must be below throttle_stop).")
 
 
-def set_config_value(path: Path, key: str, value: str) -> None:
-    """Replace `key = ...` in config.toml (or add it under [car])."""
-    import re
-    text = path.read_text(encoding="utf-8")
-    if re.search(rf"^{key}\s*=", text, flags=re.M):
-        text = re.sub(rf"^{key}\s*=.*$", f"{key} = {value}", text, flags=re.M)
-    else:
-        text = re.sub(r"^\[car\]\s*$", f"[car]\n{key} = {value}", text, count=1, flags=re.M)
-    path.write_text(text, encoding="utf-8")
-
-
-def throttle_test(cfg, write: bool, config_path: Path) -> None:
+def throttle_test(cfg, car_name: str | None, write: bool, cars_dir: Path | None = None) -> None:
     """Raise the throttle step by step; the user presses Enter when the car starts to move."""
     import copy
     import threading
@@ -224,12 +214,15 @@ def throttle_test(cfg, write: bool, config_path: Path) -> None:
         return
     full = max(cfg.throttle_full, min(0xFF, found + 0x20))
     say(OK, f"The car starts moving at throttle 0x{found:02X}.")
-    print("       In config.toml under [car]:")
+    print("       Values for this car:")
     print(f"throttle_min = 0x{found:02X}\nthrottle_full = 0x{full:02X}")
-    if write:
-        set_config_value(config_path, "throttle_min", f"0x{found:02X}")
-        set_config_value(config_path, "throttle_full", f"0x{full:02X}")
-        print(f"       Written to {config_path}.")
+    if write and car_name:
+        from src.car.profile import CARS_DIR, write_values
+        path = write_values(car_name, {"throttle_min": f"0x{found:02X}", "throttle_full": f"0x{full:02X}"},
+                            cars_dir or CARS_DIR)
+        print(f"       Written to {path} (this car's calibration).")
+    elif write:
+        say(WARN, "Unknown car (not on its WiFi?): not written. Use --car NAME.")
 
 
 def latency_test(src: LatestFrameSource, flips: int = 8) -> None:
@@ -301,16 +294,22 @@ def main() -> None:
     ap.add_argument("--steer-test", action="store_true")
     ap.add_argument("--drive-test", type=float, metavar="SPEED")
     ap.add_argument("--throttle-test", action="store_true", help="find the smallest throttle that moves the car")
-    ap.add_argument("--write", action="store_true", help="with --throttle-test: write the result to config.toml")
+    ap.add_argument("--write", action="store_true", help="with --throttle-test: save the result in this car's file")
+    ap.add_argument("--car", help="car name (its WiFi name); default: the WiFi the laptop is connected to")
     ap.add_argument("--latency", action="store_true")
     args = ap.parse_args()
-    full = use_car_camera(load_config(args.config))
+    full = load_config(args.config)
+    car_name = args.car if args.video else choose_car(args.car)
+    profile = apply_profile(full, car_name)  # this car's calibration (cars/<wifi>.toml) + its camera model
     cfg = full.car
     if args.video:  # no car: keep commands on this computer
         cfg.ip, cfg.control_port = "127.0.0.1", 23458
     out_dir = new_run_dir("recordings", "check")
     sys.stdout = Tee(out_dir / "check_log.txt")
     print(f"Log and pictures: {out_dir}")
+    print(describe(car_name, profile))
+    if car_name:  # so calibrate_camera.py knows which car these pictures belong to, even offline later
+        (out_dir / CAR_FILE).write_text(car_name, encoding="utf-8")
 
     if not args.video:
         check_network(cfg)
@@ -322,8 +321,7 @@ def main() -> None:
         if args.drive_test is not None:
             drive_test(cfg, args.drive_test)
         if args.throttle_test:
-            from src.config import DEFAULT_CONFIG_PATH
-            throttle_test(cfg, args.write, Path(args.config) if args.config else DEFAULT_CONFIG_PATH)
+            throttle_test(cfg, car_name, args.write)
         if src and args.latency:
             latency_test(src)
         if src and args.view:

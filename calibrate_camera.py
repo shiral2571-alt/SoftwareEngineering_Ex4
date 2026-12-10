@@ -2,23 +2,26 @@
 
 1. Put the car on a STRAIGHT part of the track, in the middle of the road, facing along it.
 2. python check_car.py --view   and press P a few times (move the car a little between pictures).
-3. python calibrate_camera.py recordings/<date>_check/picture_*.jpg
-   (or a recording: python calibrate_camera.py --video recordings/<date>_car/original.mp4)
-4. Copy the two printed lines into config.toml under [car] (or add --write).
+3. python calibrate_camera.py recordings/<date>_check/picture_*.jpg --write
+   (or a recording: python calibrate_camera.py --video recordings/<date>_car/original.mp4 --write)
 
-The values are used when driving the car: run_car.py, check_car.py, run_web.py --car.
+--write saves the result in this car's file, cars/<car WiFi name>.toml. The car is known from the
+pictures' folder (check_car.py / run_car.py save its WiFi name there as car.txt), so this also works
+after reconnecting to the internet; or give --car NAME.
+
+The values are used when driving that car: run_car.py, check_car.py, run_web.py --car.
 """
 
 from __future__ import annotations
 
 import argparse
 import glob
-import re
 from pathlib import Path
 
 import cv2
 
-from src.config import DEFAULT_CONFIG_PATH, load_config
+from src.car.profile import choose_car, write_values
+from src.config import load_config
 from src.vision.calibrate import calibrate
 
 
@@ -34,16 +37,6 @@ def frames_from_video(path: str, n: int):
     return out
 
 
-def write_config(path: Path, horizon: float, focal: float) -> None:
-    text = path.read_text(encoding="utf-8")
-    for key, val in (("camera_horizon", horizon), ("camera_focal", focal)):
-        if re.search(rf"^{key}\s*=", text, flags=re.M):
-            text = re.sub(rf"^{key}\s*=.*$", f"{key} = {val}", text, flags=re.M)
-        else:
-            text = re.sub(r"^\[car\]\s*$", f"[car]\n{key} = {val}", text, count=1, flags=re.M)
-    path.write_text(text, encoding="utf-8")
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pictures", nargs="*", help="pictures of a straight road (wildcards allowed)")
@@ -51,14 +44,17 @@ def main() -> None:
     ap.add_argument("--frames", type=int, default=30, help="frames to use from --video")
     ap.add_argument("--period", type=float, help="dash period of the track in camera heights (default: board)")
     ap.add_argument("--config", help="config TOML file (default: config.toml)")
-    ap.add_argument("--write", action="store_true", help="write the result into config.toml [car]")
+    ap.add_argument("--write", action="store_true", help="save the result in this car's file (cars/<wifi>.toml)")
+    ap.add_argument("--car", help="car name (its WiFi name); default: from the pictures' folder, else current WiFi")
     args = ap.parse_args()
 
     if args.video:
         images = frames_from_video(args.video, args.frames)
+        hint_dir = Path(args.video).parent
     else:
         paths = [p for pat in args.pictures for p in (glob.glob(pat) or [pat])]
         images = [img for img in (cv2.imread(p) for p in paths) if img is not None]
+        hint_dir = Path(paths[0]).parent if paths else None
     if not images:
         print("No pictures. Give picture files or --video.")
         return
@@ -75,11 +71,14 @@ def main() -> None:
         ok = "OK" if abs(cal.road_width - expected) < 0.6 else "differs - check the track size / camera height"
         print(f"  road width  {cal.road_width:.2f} camera heights (expected {expected}: {ok})")
     print(f"  dash spacing {cal.dash_spacing} camera heights (target {args.period or cfg.vision.dash_period_board})")
-    print("\nIn config.toml under [car]:")
+    car = choose_car(args.car, hint_dir)
+    print(f"\nCar: {car or 'unknown'}")
     print(f"camera_horizon = {cal.horizon}\ncamera_focal = {cal.focal}")
     if args.write:
-        path = Path(args.config) if args.config else DEFAULT_CONFIG_PATH
-        write_config(path, cal.horizon, cal.focal)
+        if not car:
+            print("Not written: unknown car. Use --car NAME (the car's WiFi name).")
+            return
+        path = write_values(car, {"camera_horizon": str(cal.horizon), "camera_focal": str(cal.focal)})
         print(f"\nWritten to {path}.")
 
 
