@@ -98,6 +98,7 @@ class Controller:
                                 f"{cfg.search_time - self._lost_time:3.1f}s")
         self._lost_time = 0.0
 
+        corner = self._corner_ahead(lane.path_ground) if cfg.corners else None
         tx, tz = target_point(lane.path_ground, (0.0, 0.0), cfg.lookahead)
         angle = math.degrees(math.atan2(tx, max(tz, 1e-6)))
         target = lane.to_image((tx, tz))
@@ -113,12 +114,58 @@ class Controller:
         if cfg.steer_min > 0 and abs(offset) > 1.0:  # jump over the car's steering dead zone
             offset = math.copysign(cfg.steer_min + abs(offset) * (50.0 - cfg.steer_min) / 50.0, offset)
         offset = float(np.clip(offset, -cfg.max_wheel_offset, cfg.max_wheel_offset))
-        wheel = STRAIGHT + offset
         if abs(offset) > 2.0:
             self._last_side = 1.0 if offset > 0 else -1.0
 
+        note = ""
+        if corner is not None:
+            dist, side, turn = corner
+            if dist <= cfg.corner_turn_in * self._turn_radius(side):  # turn in now, at full lock
+                offset = side * cfg.max_wheel_offset
+                note = f"CORNER {'RIGHT' if side > 0 else 'LEFT'} {turn:.0f} deg"
+            else:
+                note = f"CORNER AHEAD {dist:.1f} h"
+        wheel = STRAIGHT + offset
         speed = cfg.max_speed - cfg.speed_per_wheel * abs(offset)
         speed = float(np.clip(speed, cfg.min_speed, cfg.max_speed))
+        if corner is not None:  # slow down already on the way into the corner
+            speed = min(speed, cfg.corner_speed * cfg.max_speed)
         if lane.mode != "dashed":  # less sure where the line is: be careful
             speed = min(speed, cfg.min_speed)
-        return Command(wheel=round(wheel, 1), speed=round(speed, 1), target=target, angle_deg=angle)
+        return Command(wheel=round(wheel, 1), speed=round(speed, 1), target=target, angle_deg=angle, note=note)
+
+    def _turn_radius(self, side: float) -> float:
+        """The car's tightest turn (h) to that side, from wheelbase and the wheel angle it really reaches."""
+        cfg = self.cfg
+        strength = cfg.steer_strength_right if side > 0 else cfg.steer_strength_left
+        angle = math.radians(max(1.0, cfg.max_steer_deg * strength))
+        return cfg.wheelbase / math.tan(angle)
+
+    def _corner_ahead(self, path) -> tuple[float, float, float] | None:
+        """(distance to where the turn starts, +1 right / -1 left, angle in deg) if the line ahead
+        bends by at least corner_angle_deg within corner_preview; else None."""
+        cfg = self.cfg
+        pts = np.asarray(path, float)
+        if len(pts) < 3:
+            return None
+        seg = np.diff(pts, axis=0)
+        length = np.hypot(seg[:, 0], seg[:, 1])
+        keep = length > 1e-6
+        seg, length = seg[keep], length[keep]
+        if len(seg) < 2:
+            return None
+        heading = np.degrees(np.unwrap(np.arctan2(seg[:, 0], seg[:, 1])))  # 0 = straight ahead, + = right
+        s = np.concatenate([[0.0], np.cumsum(length)[:-1]])  # distance along the line to each piece
+        start = pts[0]
+        s = s + float(np.hypot(*start))  # from the car, not from the first visible point
+        h0 = heading[0]  # bends are measured along the line, from where it starts near the car
+        start_dist = None
+        for d_s, h in zip(s, heading):
+            if d_s > cfg.corner_preview:
+                break
+            d = h - h0
+            if start_dist is None and abs(d) >= 15.0:
+                start_dist = d_s
+            if abs(d) >= cfg.corner_angle_deg:
+                return (start_dist if start_dist is not None else d_s), float(np.sign(d)), float(abs(d))
+        return None

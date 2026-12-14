@@ -157,7 +157,8 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--track", default="course", help="oval | course | random:<seed> (default: course)")
+    ap.add_argument("--track", help="oval | course | square[:r] | snake[:r] | random:<seed> (default: course;\n"
+                                    "with --runs: random tracks, or this track from different start points)")
     ap.add_argument("--style", default="board", choices=["board", "mat"])
     ap.add_argument("--seed", type=int, default=0, help="start point, lighting and noise")
     ap.add_argument("--duration", type=float, help="seconds (default: 60 like the race; no limit with --manual)")
@@ -176,10 +177,10 @@ def main() -> None:
     if args.runs:
         results = []
         for k in range(args.runs):
-            s = run_once(f"random:{args.seed + k}", args.style, args.seed + k, cfg, args, show=False,
-                         record=args.record)
+            kind = args.track or f"random:{args.seed + k}"  # a fixed track: new start point each run
+            s = run_once(kind, args.style, args.seed + k, cfg, args, show=False, record=args.record)
             results.append(s)
-            print(f"random:{args.seed + k:<4} laps {s['laps']}  off-track frames {s['off_track_frames']:4d}  "
+            print(f"{kind:<10} s{args.seed + k:<3} laps {s['laps']}  off-track frames {s['off_track_frames']:4d}  "
                   f"first off {s['first_off_track_s']}  |offset| {s['mean_abs_offset_h']:.2f} h  "
                   f"{'PASS' if s['passed'] else 'fail'}")
         passed = sum(r["passed"] for r in results)
@@ -187,7 +188,7 @@ def main() -> None:
         print(f"\npassed {passed}/{len(results)}  (>=1 lap, never off the road)   "
               f"laps per minute: mean {np.mean(laps):.1f}, min {min(laps)}, max {max(laps)}")
     else:
-        s = run_once(args.track, args.style, args.seed, cfg, args, show=not args.no_show, record=args.record)
+        s = run_once(args.track or "course", args.style, args.seed, cfg, args, show=not args.no_show, record=args.record)
         print(json.dumps(s, indent=2))
     cv2.destroyAllWindows()
 

@@ -128,6 +128,7 @@ python run_sim.py                           # 60 s race on the "course" track, l
 python run_sim.py --manual                  # drive it yourself with the keyboard (no time limit)
 python run_sim.py --track random:7 --style mat
 python run_sim.py --runs 20 --no-show       # benchmark: 20 random tracks, random start points
+python run_sim.py --runs 6 --track snake --no-show   # 6 start points on one track (square, snake: 90 deg corners)
 ```
 
 Keys (video): `Q` quit, `Space` pause, `L` toggle the mini-map.

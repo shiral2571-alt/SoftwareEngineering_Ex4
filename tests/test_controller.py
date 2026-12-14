@@ -1,5 +1,6 @@
 """Controller (SRS FR-11 .. FR-13, NFR-5)."""
 
+import numpy as np
 import pytest
 
 from src.config import ControlConfig
@@ -133,3 +134,32 @@ def test_reverse_counter_steer_is_optional():
     ctl.update(lane_to(1.0), 0.04)  # line last seen on the right
     back = ctl.update(lost_lane(), 0.1)
     assert back.speed < 0 and back.wheel == 50 - 35  # nose swings right, toward the line
+
+
+def bend_lane(side=1.0, straight=3.0, after=3.0):
+    """Straight ahead for `straight` h, then a 90 deg turn to `side` (+1 right)."""
+    pts = [(0.0, z) for z in np.arange(2.0, 2.0 + straight, 0.5)]
+    z_end = pts[-1][1]
+    pts += [(side * x, z_end) for x in np.arange(0.5, after, 0.5)]
+    return LaneResult(path=[], path_ground=pts, mode=DASHED, confidence=1, surface="board",
+                      origin=(240, 270), frame_size=(480, 270), roi_top_y=150, camera=(240, 135, 288))
+
+
+def test_corner_ahead_slows_down_then_turns_in_early_at_full_lock():
+    far = Controller(ControlConfig()).update(bend_lane(1.0, straight=3.0), 0.04)
+    assert "CORNER AHEAD" in far.note
+    assert far.speed <= 0.6 * 60 + 0.01  # slowing down before the corner
+    near = Controller(ControlConfig()).update(bend_lane(1.0, straight=1.5), 0.04)
+    assert near.wheel == 100 and "CORNER RIGHT" in near.note  # full lock before the line itself turns
+    left = Controller(ControlConfig()).update(bend_lane(-1.0, straight=1.5), 0.04)
+    assert left.wheel == 0
+
+
+def test_weak_side_turns_in_earlier():
+    c = Controller(ControlConfig(steer_strength_left=0.5))
+    assert c._turn_radius(-1) > c._turn_radius(1)  # weaker steering = bigger circle = start sooner
+
+
+def test_corners_can_be_switched_off():
+    cmd = Controller(ControlConfig(corners=False)).update(bend_lane(1.0, straight=1.5), 0.04)
+    assert "CORNER" not in cmd.note and cmd.wheel < 100

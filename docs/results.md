@@ -220,3 +220,26 @@ On a car that drifts off in turns (weak steering, no compensation) both modes pa
 detector still sees *some* line, so the car is not "lost" and the recovery does not start.
 **Not yet tried on the real car**; the reverse throttle (`throttle_reverse_min` 0x7C) may need tuning like
 the forward one.
+
+### Sharp corners: turn in early (2026-12-14)
+
+On the pink board (screenshot): EDGES mode, a sharp right corner ahead, but the wheel only at 78.5 % and
+the turn started late. The user drove the same board by hand: it is possible when turning in early.
+
+Change: the controller looks along the detected line. If it bends by >= 40 deg within 6 h, the car slows to
+0.6 x the speed limit; once the corner is within 1.3 x the car's turning radius (per side, so the weak side
+starts sooner), it steers at full lock, before the line itself turns (cutting the inside).
+
+Simulator, car-like settings (left 0.8, 10 % dead zone, 3 frames latency, 40 %), 6 start points each:
+
+| Track | Corners off | Corners on (turn-in 1.3) | turn-in 1.6 |
+|---|---|---|---|
+| square (four 90 deg) | 6/6, 0.26 h | 6/6, 0.28 h | 5/6 |
+| course | 6/6 | 6/6 | 6/6 |
+| random | 6/6 | 6/6 | 6/6 |
+| snake (90 deg S-bends) | 0/6 | 0/6 | – |
+
+So: no harm in the simulator, the car cuts the inside a little more, but no clear gain either. The
+simulated car already manages 90 deg corners. The snake fails for another reason: in tight S-bends next to
+another stretch of track, the detector jumps between stretches. **Needs a test on the real car**
+(`[control] corners = false` switches it off for comparison).

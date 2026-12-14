@@ -139,7 +139,13 @@ Decisions so far:
   (The 2026-12-07 tests used a friend's car, 1280x720 @ 25 fps, no track: not calibrated.)
 - Course cars steer weaker to one side (none symmetric). `[car] steer_strength_left/right` (circle diameter
   ratio by hand) -> controller steers harder/slower to that side. Sim: weak-left car 4/10 -> 10/10 with it.
-- **Next (2026-12-10):** drives on WL_FPV_CAR_64898598 now hold the center well (median error 0.26 h) but
+- **Sharp corners (2026-12-14):** controller looks along the line; a bend >= 40 deg within 6 h -> slow to
+  0.6 x limit; within 1.3 x the car's turning radius (wheelbase / tan(max_steer x side strength)) -> full lock
+  early, cutting the inside (`[control] corners`, `corner_*`). Sim: no harm (1.6 too early), but no clear gain
+  either: sim cars already take 90 deg corners; the sim `snake` track (S-bends of 90 deg) still fails 0/6 from
+  detection confusion between nearby stretches. To verify on the car (pink track: weak, late turn, EDGES mode).
+- Sim tracks `square[:r]`, `snake[:r]` (90 deg corners); `run_sim.py --runs N --track T` = N start points.
+- **Previous note (2026-12-10):** drives on WL_FPV_CAR_64898598 now hold the center well (median error 0.26 h) but
   leave the road at the sharp ~90 deg right corner: steering starts too late/too weak (61 % one second
   before). The user confirmed 90 deg corners are possible if the wheel is turned to full lock early enough;
   some other corners on the current board are impossible for the car. Plan: look ahead along the path for

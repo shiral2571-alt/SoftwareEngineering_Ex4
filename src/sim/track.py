@@ -63,6 +63,37 @@ def _course() -> np.ndarray:
     return _catmull_rom_closed(ctrl)
 
 
+def _rounded_polygon(vertices, radius: float) -> np.ndarray:
+    """Closed path through straight sides whose corners are circular arcs of `radius` (h)."""
+    v = np.asarray(vertices, float)
+    n = len(v)
+    out = []
+    for i in range(n):
+        a, p, b = v[i - 1], v[i], v[(i + 1) % n]
+        u1, u2 = (a - p) / np.hypot(*(a - p)), (b - p) / np.hypot(*(b - p))
+        half = math.acos(float(np.clip(np.dot(u1, u2), -1, 1))) / 2
+        t = radius / math.tan(half)  # distance from the corner to where the arc starts
+        bis = (u1 + u2) / np.hypot(*(u1 + u2))
+        c = p + bis * radius / math.sin(half)
+        t1, t2 = p + u1 * t, p + u2 * t
+        a1, a2 = math.atan2(*(t1 - c)[::-1]), math.atan2(*(t2 - c)[::-1])
+        d = (a2 - a1 + math.pi) % (2 * math.pi) - math.pi  # the short way round
+        for k in np.linspace(0, 1, 30):
+            ang = a1 + d * k
+            out.append(c + radius * np.array([math.cos(ang), math.sin(ang)]))
+    return np.array(out)
+
+
+def _square(radius: float = 3.0) -> np.ndarray:
+    """Rectangle with four 90 degree corners."""
+    return _rounded_polygon([(0, 0), (22, 0), (22, 16), (0, 16)], radius)
+
+
+def _snake(radius: float = 3.0) -> np.ndarray:
+    """Loop with a U-shaped notch: 90 degree corners to both sides (like the pink board)."""
+    return _rounded_polygon([(0, 0), (26, 0), (26, 18), (17, 18), (17, 9), (9, 9), (9, 18), (0, 18)], radius)
+
+
 def _random(seed: int, road_width: float) -> np.ndarray:
     """A smooth, non-crossing loop: radius varies smoothly with the angle around the center."""
     rng = np.random.default_rng(seed)
@@ -126,11 +157,15 @@ class Track:
             pts = _oval()
         elif kind == "course":
             pts = _course()
+        elif kind.startswith("square"):
+            pts = _square(float(kind.split(":", 1)[1]) if ":" in kind else 3.0)
+        elif kind.startswith("snake"):
+            pts = _snake(float(kind.split(":", 1)[1]) if ":" in kind else 3.0)
         elif kind.startswith("random"):
             seed = int(kind.split(":", 1)[1]) if ":" in kind else 0
             pts = _random(seed, road_width)
         else:
-            raise ValueError(f"unknown track {kind!r} (use oval, course, random:<seed>)")
+            raise ValueError(f"unknown track {kind!r} (use oval, course, square[:r], snake[:r], random:<seed>)")
         return cls(pts, name=kind, style=style, road_width=road_width)
 
     # ------------------------------------------------------------ geometry
