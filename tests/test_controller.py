@@ -106,15 +106,15 @@ def test_steer_min_jumps_over_the_dead_zone():
         assert soft.wheel < hard.wheel <= 100
 
 
-def test_lost_line_backs_up_toward_the_line_then_stops():
-    ctl = Controller(ControlConfig(reverse_pause=0.2, reverse_time=0.5, reverse_speed=30, reverse_wheel=35))
+def test_lost_line_backs_up_straight_then_stops():
+    ctl = Controller(ControlConfig(reverse_pause=0.2, reverse_time=0.5, reverse_speed=30))
     ctl.update(lane_to(1.0), 0.04)  # line last seen on the right
     pause = ctl.update(lost_lane(), 0.1)
     assert pause.speed == 0 and not pause.allow_reverse  # stand still first
     ctl.update(lost_lane(), 0.15)
     back = ctl.update(lost_lane(), 0.1)
     assert back.speed == -30 and back.allow_reverse and "REVERSING" in back.note
-    assert back.wheel == 50 - 35  # backing up with the wheel left swings the nose right, toward the line
+    assert back.wheel == 50  # straight back: the last line may have been a wrong one
     for _ in range(5):
         last = ctl.update(lost_lane(), 0.1)
     assert last.speed == 0 and not last.allow_reverse and "STOPPED" in last.note
@@ -126,3 +126,10 @@ def test_normal_driving_never_asks_to_reverse():
     for x in (-3.0, -1.0, 0.0, 1.0, 3.0):
         cmd = Controller(ControlConfig()).update(lane_to(x), 0.04)
         assert cmd.speed >= 0 and not cmd.allow_reverse
+
+
+def test_reverse_counter_steer_is_optional():
+    ctl = Controller(ControlConfig(reverse_pause=0.0, reverse_wheel=35))
+    ctl.update(lane_to(1.0), 0.04)  # line last seen on the right
+    back = ctl.update(lost_lane(), 0.1)
+    assert back.speed < 0 and back.wheel == 50 - 35  # nose swings right, toward the line

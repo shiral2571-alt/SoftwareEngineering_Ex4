@@ -204,15 +204,17 @@ early enough (user); some corners of the current board are not possible at all.
 
 ### Lost line: back up instead of circling (2026-12-14)
 
-Decision (team): when the line is lost, stop, then **back up** slowly (up to 3 s, wheel turned away
-from the line's last side so the nose swings toward it) until the line is seen again.
+Decision (team): when the line is lost, stop, then **back up** slowly and **straight** (up to 3 s) until
+the line is seen again. Straight, because on the car the line is often lost after following a wrong
+line, so steering toward "the line's last side" would steer the wrong way.
 
 Simulator, car started facing 90°/−90°/150° away from the road, 0.8 h off center, 2 tracks:
 
 | Mode | Line found again after | Frames off the road |
 |---|---|---|
 | circle (old) | 0–2.3 s | 0–57 |
-| **reverse** | **0–1.8 s** | **0–6** |
+| reverse, wheel turned toward the line's last side | 0–1.8 s | 0–6 |
+| **reverse straight (default)** | **0–3.1 s** | **0–10** |
 
 On a car that drifts off in turns (weak steering, no compensation) both modes pass 4/6: there the
 detector still sees *some* line, so the car is not "lost" and the recovery does not start.

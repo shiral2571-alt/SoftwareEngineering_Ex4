@@ -152,8 +152,9 @@ Decisions so far:
 - Board vs mat (auto): median floor brightness > 85 = board (mat ~50, boards 115-160 even when grey).
 - Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
 - Lost line (FR-13, decided 2026-12-14): **back up** until the line is seen again (pause 0.3 s, then
-  reverse 30 % for up to 3 s with the wheel turned away from the line's last side so the nose swings
-  toward it; then stop). `[control] lost_mode = "circle"` keeps the old slow circle. Sim: line found sooner
+  reverse 30 % **straight** for up to 3 s; then stop). Straight because the line is often lost after
+  following a WRONG line, so "the line's last side" is wrong too (car tests); `reverse_wheel` > 0 turns
+  counter-steer back on. `[control] lost_mode = "circle"` keeps the old slow circle. Sim: line found sooner
   (1.0-1.8 s vs 1.6-2.3 s) and almost no time off the road (0-6 vs 39-57 frames). It does not help when
   the car drifts off in a turn while still seeing some line (not "lost"). Sim laps count in either direction (the car may come back the other way).
 - Control: pure pursuit from the rear axle to a point 4 h ahead on the middle line (wheelbase 1.5 h,
