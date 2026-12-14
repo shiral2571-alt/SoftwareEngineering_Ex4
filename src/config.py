@@ -69,6 +69,11 @@ class VisionConfig:
 
     # Keep the last good line for this many frames when detection fails.
     hold_frames: int = 8
+    # Hysteresis against flicker between two roads (seen on the pink board): a line that jumps more
+    # than jump_distance (h) away from the line followed so far is trusted only after it is seen in
+    # jump_confirm_frames frames in a row; until then the previous line is kept.
+    jump_distance: float = 1.2
+    jump_confirm_frames: int = 5
 
 
 @dataclass

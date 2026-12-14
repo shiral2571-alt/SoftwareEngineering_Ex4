@@ -111,6 +111,7 @@ class LaneDetector:
         self._prev: list[np.ndarray] | None = None  # last good ground path
         self._since_good = 10**6
         self._brightness = None
+        self._jump_frames = 0  # frames in a row with a line far from the previous one
 
     def reset(self) -> None:
         self.__init__(self.cfg)
@@ -148,9 +149,20 @@ class LaneDetector:
             if path is not None:
                 mode, conf = EDGES, 0.5
 
-        if path is not None:
+        if path is not None and self._is_jump(path):
+            self._jump_frames += 1
+            if self._jump_frames < cfg.jump_confirm_frames:  # not convinced yet: keep the previous line
+                path, mode, chain = self._prev, HOLD, []
+                conf = 0.3
+                self._since_good += 1
+            else:
+                self._jump_frames = 0
+        elif path is not None:
+            self._jump_frames = 0
+
+        if path is not None and mode != HOLD:
             self._prev, self._since_good = path, 0
-        else:
+        elif path is None:
             self._since_good += 1
             if self._prev is not None and self._since_good <= cfg.hold_frames:
                 path, mode = self._prev, HOLD
@@ -269,6 +281,15 @@ class LaneDetector:
             if score > best_score:
                 best, best_score = chain, score
         return best
+
+    def _is_jump(self, path: list[np.ndarray]) -> bool:
+        """Is this line far (sideways) from the line followed in the last frames?"""
+        if not self._recent() or len(self._prev) < 2:
+            return False
+        near = [p for p in path if p[1] <= 5.0] or path[:3]
+        prev = np.asarray(self._prev)
+        dist = np.mean([float(np.min(np.hypot(prev[:, 0] - p[0], prev[:, 1] - p[1]))) for p in near])
+        return bool(dist > self.cfg.jump_distance)
 
     def _forward(self, d: Blob) -> np.ndarray:
         """The dash's direction, pointing the way the car is going."""

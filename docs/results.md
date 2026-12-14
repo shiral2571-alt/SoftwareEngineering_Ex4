@@ -259,3 +259,19 @@ second 90 deg of a hairpin it continues straight, or it switches to the parallel
 (its dashed line is clearly in view). Same as seen on the car ("it gets lost after detecting a wrong
 line"). Next: find what tells the right line from the wrong one in these frames (continuity over time,
 the solid edge between the two roads, the car's own motion), before more steering changes.
+
+### Car drives on the pink board (2026-12-14, evening): flicker between roads
+
+Replaying the three drives through the current code:
+
+| Drive | Line jumps > 1.2 h between frames | Note |
+|---|---|---|
+| 175204 (auto, before corner logic) | 130 | |
+| 175507 (manual) | 100 | |
+| 184938 (auto, corner logic on) | 92 | corner mode only 123 frames (brief flashes); reverse worked |
+
+The detected line **flickers between two roads** (e.g. frames 240–249: wheel 73.7 → 12.9 → 79.8 → 72.6 %),
+so the steering flips side every few frames. Fix: **hysteresis** in the detector: a line more than 1.2 h
+from the one followed so far is trusted only after 5 frames in a row (else the previous line is held).
+Replaying drive 184938: line jumps **92 → 10**. Simulator: random and course still 6/6; the pink
+track in the sim still 0/6 (its hairpins are also very tight for the simulated car). To test on the car.
