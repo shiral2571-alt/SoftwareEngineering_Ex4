@@ -218,8 +218,9 @@ Do not run the manufacturer's phone app at the same time. Rehearse without a car
 USB tethering phone-laptop, or a second WiFi adapter on the laptop.
 
 **Safety:** the car stops on Space / Q, when the program ends or crashes, when the video freezes
-for 0.5 s, and when the control loop stops sending commands for 0.5 s (watchdog). It never reverses
-and never goes above the speed limit.
+for 0.5 s, and when the control loop stops sending commands for 0.5 s (watchdog). It never goes above
+the speed limit. In autonomous driving it reverses only to find a lost line: it stops, backs up slowly
+and straight for up to 3 s (the way it came) until the line is in view again, and stops if it still is not.
 
 ## Credits
 

@@ -26,7 +26,7 @@ See the [README](../README.md#scope) for in/out of scope.
 | Frame source | Anything that yields frames: video file, simulator, RTSP stream from the car |
 | Command sink | Anything that receives `(wheel, speed)`: the car (UDP), the simulator, or a log only |
 | Wheel | Steering command in percent: 0 % = full left, 50 % = straight, 100 % = full right (e.g. 55 % = slightly right) |
-| Speed | Forward throttle in percent: 0 % = stopped, 100 % = maximum allowed speed. No reverse |
+| Speed | Throttle in percent: 0 % = stopped, 100 % = maximum allowed speed. Negative = reverse, used only to find a lost line (FR-13) and in manual testing |
 | Road / lane | The drivable area between the two **solid edge lines**. The car may use both lanes (both sides of the dashed line) |
 | Middle line | The **dashed center line**. It is the path the car follows |
 | Lap | One full round of the track, back to the start line |
@@ -121,7 +121,7 @@ frame-source and command-sink interfaces.
 | FR-10a | The system shall need no knowledge of the track layout, start point or driving direction: the car is placed anywhere on the track facing along the road, the user presses Start, and it follows the dashed line ahead of it. |
 | FR-11 | The controller shall compute Wheel (0–100 %) from the middle line's offset from the image center and its heading. |
 | FR-12 | The controller shall compute Speed (0–100 %, forward only) so that the car is slower in sharp turns and faster on straights. |
-| FR-13 | When the line is lost, the controller shall search for it: drive slowly in a circle toward the side where the line was last seen, so the camera sweeps around. If the line is still lost after a configurable time, it shall stop the car. |
+| FR-13 | When the line is lost, the controller shall stop briefly, then back up slowly and straight (the way the car came) until the line is in view again. If the line is still lost after a configurable time, it shall stop the car. Reversing is allowed in autonomous driving only for this recovery. (Alternative, configurable: drive slowly in a circle toward the last side.) |
 | FR-14 | Controller gains, speed limits and detection thresholds shall be configurable in one config file, without code changes. |
 
 ### 3.4 Overlay and recording

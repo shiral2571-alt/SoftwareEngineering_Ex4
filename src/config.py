@@ -103,6 +103,16 @@ class ControlConfig:
     search_speed: float = 20.0  # %
     search_wheel: float = 35.0  # % from straight
     search_time: float = 8.0  # s (about one full circle at the defaults)
+    # What to do when the line is lost: "reverse" = back up straight (the way the car came) until the
+    # line is seen again; "circle" = the slow circle above. Reverse is the only reverse an autonomous
+    # run may use.
+    lost_mode: str = "reverse"
+    reverse_pause: float = 0.3  # s standing still before backing up
+    reverse_speed: float = 30.0  # % of the car's reverse range
+    # % counter-steer while backing up, away from the line's last side (0 = straight back). Default 0:
+    # the line is often lost after following a WRONG line, and then that side is wrong too (car tests).
+    reverse_wheel: float = 0.0
+    reverse_time: float = 3.0  # s of backing up; still lost after that -> stop
 
 
 @dataclass

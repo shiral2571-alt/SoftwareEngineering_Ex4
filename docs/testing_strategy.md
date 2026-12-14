@@ -27,7 +27,7 @@ scarce (shared cars, batteries, track availability) and mistakes on the car can 
 
 ### Level 1: unit and integration tests (automatic)
 
-Run: `python -m pytest` (about 15 s, 97 tests). No car, no video files, no network needed: test inputs
+Run: `python -m pytest` (about 15 s, 101 tests). No car, no video files, no network needed: test inputs
 are generated (`tests/synthetic.py` draws FPV road frames with the same camera model as the
 detector; the car is replaced by a local UDP listener; video files are written on the fly).
 
@@ -115,7 +115,8 @@ Safety behaviour is tested automatically (level 1) **before** it is trusted on t
 | Phone disconnects | car stops after 3 s | `test_phone_disconnect_stops_the_car` |
 | Video freezes | car stops after 0.5 s | CarBackend / run_car (manual check on the car: cover the camera / walk out of WiFi range) |
 | Line lost | search, then stop after 8 s | `test_lost_line_searches_toward_last_side_then_stops` |
-| Speed | never above the limit, never reverse | `test_speed_limit`, `test_never_reverse` |
+| Speed | never above the limit; reverse only for the lost-line recovery (or manual) | `test_speed_limit`, `test_never_reverse`, `test_normal_driving_never_asks_to_reverse`, `test_link_reverses_only_in_manual`, `test_sim_backend_reverses_only_when_allowed` |
+| Line lost | stop, back up straight up to 3 s, then stop | `test_lost_line_backs_up_straight_then_stops` |
 
 On the car: first runs at low speed limit, someone's hand next to Space / STOP, open floor.
 

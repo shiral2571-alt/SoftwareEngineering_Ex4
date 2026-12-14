@@ -56,8 +56,10 @@ class SimBackend:
         self._t += 1.0 / self.fps
         return self.sim.render(), self._t
 
-    def apply(self, wheel: float, speed: float, armed: bool) -> None:
-        self.sim.step(wheel, speed) if armed else self.sim.step(50.0, 0.0)
+    def apply(self, wheel: float, speed: float, armed: bool, allow_reverse: bool = False) -> None:
+        if not armed:
+            wheel, speed = 50.0, 0.0
+        self.sim.step(wheel, speed if allow_reverse else max(0.0, speed))
 
     def restart(self) -> None:
         self.sim.reset()
@@ -98,12 +100,12 @@ class CarBackend:
             return None
         return f.image, f.time
 
-    def apply(self, wheel: float, speed: float, armed: bool) -> None:
+    def apply(self, wheel: float, speed: float, armed: bool, allow_reverse: bool = False) -> None:
         if armed and not self.link.armed:
             self.link.arm()
         elif not armed and self.link.armed:
             self.link.disarm()
-        self.link.set(wheel, speed)
+        self.link.set(wheel, speed, allow_reverse=allow_reverse)
 
     def restart(self) -> None:
         pass
@@ -289,9 +291,12 @@ class DriveSession:
                                      extra=("DRIVING" if armed else "STOPPED") + f"  limit {self.status.speed_limit:.0f}%",
                                      override=None if armed else Command(wheel=50.0, speed=0.0))
                 cmd = res.command if armed else res.suggested
-                speed = min(cmd.speed, self.status.speed_limit) if armed else 0.0
+                speed = max(-self.status.speed_limit, min(cmd.speed, self.status.speed_limit)) if armed else 0.0
                 wheel = cmd.wheel if armed else 50.0
-                self.backend.apply(wheel, speed, armed)
+                reverse_ok = armed and cmd.allow_reverse  # only the lost-line recovery may reverse
+                if not reverse_ok:
+                    speed = max(0.0, speed)
+                self.backend.apply(wheel, speed, armed, reverse_ok)
                 if armed:
                     self.status.driving_time += dt
                 if self._rec is not None:

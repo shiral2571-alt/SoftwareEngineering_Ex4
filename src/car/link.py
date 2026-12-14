@@ -56,7 +56,7 @@ class CarLink:
 
     def set(self, wheel: float, speed: float, allow_reverse: bool = False) -> None:
         """New command from the control loop (Wheel %, Speed %). Negative Speed = reverse, honoured only
-        with allow_reverse (manual driving); autonomous commands can never reverse."""
+        with allow_reverse (manual driving, or the lost-line recovery); otherwise it means stop."""
         with self._lock:
             self._wheel = float(wheel)
             low = -self.max_speed if allow_reverse else 0.0

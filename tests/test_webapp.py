@@ -128,3 +128,15 @@ def test_lap_count_starts_at_start(web):
     client.post("/api/start")
     assert session.backend.sim.stats.time < 1.0
     assert session.backend.sim.stats.laps == 0
+
+
+def test_sim_backend_reverses_only_when_allowed():
+    cfg = Config()
+    b = SimBackend(cfg, track="oval", realtime=False)
+    b.sim.reset(start_index=0, reverse=False)
+    for _ in range(10):
+        b.apply(50, -40, armed=True)  # not allowed: treated as stop
+    assert b.sim.speed >= 0
+    for _ in range(10):
+        b.apply(50, -40, armed=True, allow_reverse=True)  # lost-line recovery
+    assert b.sim.speed < 0
