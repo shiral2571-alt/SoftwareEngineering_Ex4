@@ -29,6 +29,7 @@ class Command:
     target: tuple[float, float] | None = None  # target point in image pixels (for the overlay)
     angle_deg: float = 0.0  # angle on the floor from straight ahead to the target, + = right
     note: str = ""  # shown on the overlay, e.g. "SEARCHING"
+    allow_reverse: bool = False  # True only for the lost-line recovery (and manual driving)
 
 
 def target_point(path: list[tuple[float, float]], origin: tuple[float, float], distance: float):
@@ -54,6 +55,21 @@ class Controller:
         self._lost_time = 0.0
         self._last_side = 1.0
 
+    def _reverse_to_find_line(self) -> Command:
+        """Back up the way the car came until the line is in view again (SRS FR-13).
+
+        Backing up with the wheel turned to the side opposite the line swings the car's nose toward
+        the line, so it usually comes back into the camera's view quickly."""
+        cfg, t = self.cfg, self._lost_time
+        if t < cfg.reverse_pause:
+            return Command(wheel=STRAIGHT, speed=0.0, note="LINE LOST")
+        if t < cfg.reverse_pause + cfg.reverse_time:
+            wheel = STRAIGHT - self._last_side * cfg.reverse_wheel
+            left = cfg.reverse_pause + cfg.reverse_time - t
+            return Command(wheel=wheel, speed=-min(cfg.reverse_speed, max(cfg.max_speed, 1.0)),
+                           note=f"REVERSING {left:3.1f}s", allow_reverse=True)
+        return Command(wheel=STRAIGHT, speed=0.0, note="LINE LOST - STOPPED")
+
     @property
     def speed_limit(self) -> float:
         return self.cfg.max_speed
@@ -72,6 +88,8 @@ class Controller:
         cfg = self.cfg
         if not lane.found:
             self._lost_time += dt
+            if cfg.lost_mode == "reverse":
+                return self._reverse_to_find_line()
             if self._lost_time >= cfg.search_time:
                 return Command(wheel=STRAIGHT, speed=0.0, note="LINE LOST - STOPPED")
             wheel = STRAIGHT + self._last_side * cfg.search_wheel

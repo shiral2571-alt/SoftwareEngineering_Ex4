@@ -44,7 +44,7 @@ def test_commands_stay_in_range():
 
 
 def test_lost_line_searches_toward_last_side_then_stops():
-    ctl = Controller(ControlConfig(search_speed=20, search_wheel=35, search_time=0.25))
+    ctl = Controller(ControlConfig(lost_mode="circle", search_speed=20, search_wheel=35, search_time=0.25))
     ctl.update(lane_to(-1.0), 0.04)  # line was last seen on the left
     first = ctl.update(lost_lane(), 0.1)
     assert first.speed == 20 and first.wheel == STRAIGHT - 35
@@ -55,7 +55,7 @@ def test_lost_line_searches_toward_last_side_then_stops():
 
 
 def test_search_ends_when_the_line_is_found_again():
-    ctl = Controller(ControlConfig(search_time=0.2))
+    ctl = Controller(ControlConfig(lost_mode="circle", search_time=0.2))
     ctl.update(lost_lane(), 0.1)
     ctl.update(lost_lane(), 0.15)
     back = ctl.update(lane_to(0.0), 0.04)
@@ -104,3 +104,25 @@ def test_steer_min_jumps_over_the_dead_zone():
         hard = Controller(ControlConfig(steer_min=25)).update(lane_to(x, z=3.0), 0.04)
         soft = Controller(ControlConfig()).update(lane_to(x, z=3.0), 0.04)
         assert soft.wheel < hard.wheel <= 100
+
+
+def test_lost_line_backs_up_toward_the_line_then_stops():
+    ctl = Controller(ControlConfig(reverse_pause=0.2, reverse_time=0.5, reverse_speed=30, reverse_wheel=35))
+    ctl.update(lane_to(1.0), 0.04)  # line last seen on the right
+    pause = ctl.update(lost_lane(), 0.1)
+    assert pause.speed == 0 and not pause.allow_reverse  # stand still first
+    ctl.update(lost_lane(), 0.15)
+    back = ctl.update(lost_lane(), 0.1)
+    assert back.speed == -30 and back.allow_reverse and "REVERSING" in back.note
+    assert back.wheel == 50 - 35  # backing up with the wheel left swings the nose right, toward the line
+    for _ in range(5):
+        last = ctl.update(lost_lane(), 0.1)
+    assert last.speed == 0 and not last.allow_reverse and "STOPPED" in last.note
+    again = ctl.update(lane_to(0.0), 0.04)
+    assert again.speed > 0 and not again.allow_reverse  # line back: forward again
+
+
+def test_normal_driving_never_asks_to_reverse():
+    for x in (-3.0, -1.0, 0.0, 1.0, 3.0):
+        cmd = Controller(ControlConfig()).update(lane_to(x), 0.04)
+        assert cmd.speed >= 0 and not cmd.allow_reverse

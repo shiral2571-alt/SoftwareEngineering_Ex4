@@ -201,3 +201,20 @@ Position error at the car (line offset at 2.1 h): median **0.26 h** (was 0.65 h)
 frames at/over the road edge. Most departures: the sharp ~90 deg right corner, where the steering was only
 61 % one second before; the car turns in too late. 90 deg corners are possible on this car with full lock
 early enough (user); some corners of the current board are not possible at all.
+
+### Lost line: back up instead of circling (2026-12-14)
+
+Decision (team): when the line is lost, stop, then **back up** slowly (up to 3 s, wheel turned away
+from the line's last side so the nose swings toward it) until the line is seen again.
+
+Simulator, car started facing 90°/−90°/150° away from the road, 0.8 h off center, 2 tracks:
+
+| Mode | Line found again after | Frames off the road |
+|---|---|---|
+| circle (old) | 0–2.3 s | 0–57 |
+| **reverse** | **0–1.8 s** | **0–6** |
+
+On a car that drifts off in turns (weak steering, no compensation) both modes pass 4/6: there the
+detector still sees *some* line, so the car is not "lost" and the recovery does not start.
+**Not yet tried on the real car**; the reverse throttle (`throttle_reverse_min` 0x7C) may need tuning like
+the forward one.

@@ -151,8 +151,11 @@ Decisions so far:
   too low for ours -> `check_car.py --throttle-test --write`.
 - Board vs mat (auto): median floor brightness > 85 = board (mat ~50, boards 115-160 even when grey).
 - Board (hand-drawn) is the priority track; mat detection is weaker (white markings confuse it).
-- Lost line (FR-13): search = slow circle toward the side the line was last seen (20 % speed, wheel 50±35 %),
-  stop after 8 s. Sim laps count in either direction (the car may come back the other way).
+- Lost line (FR-13, decided 2026-12-14): **back up** until the line is seen again (pause 0.3 s, then
+  reverse 30 % for up to 3 s with the wheel turned away from the line's last side so the nose swings
+  toward it; then stop). `[control] lost_mode = "circle"` keeps the old slow circle. Sim: line found sooner
+  (1.0-1.8 s vs 1.6-2.3 s) and almost no time off the road (0-6 vs 39-57 frames). It does not help when
+  the car drifts off in a turn while still seeing some line (not "lost"). Sim laps count in either direction (the car may come back the other way).
 - Control: pure pursuit from the rear axle to a point 4 h ahead on the middle line (wheelbase 1.5 h,
   camera 1 h ahead of the axle, max wheel angle 30 deg - calibrate on the real car); speed drops in turns.
 - Simulator car defaults (to calibrate on the real car): 20 h/s at Speed 100 %, 2 frames (80 ms) latency.
@@ -161,7 +164,8 @@ Decisions so far:
   the whole profile: straights = limit, sharp turns = half). Default limit = [control] max_speed (60).
 - Manual driving (sim + car, testing only): hold W/S forward/backward, A/D steer; release = stop/straight.
   Windows reads real key state (GetAsyncKeyState, only with our window in front). Reverse only in manual:
-  `allow_reverse` in protocol/link; autonomous commands can never reverse.
+  `allow_reverse` in protocol/link; autonomous commands reverse only for the lost-line recovery
+  (Command.allow_reverse).
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.

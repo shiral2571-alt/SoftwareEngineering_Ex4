@@ -98,9 +98,10 @@ def main() -> None:
                                 extra=f"{state}  t={driving_time:4.1f}s  limit {limit:.0f}% (+/-)",
                                 show_lines=show_lines,
                                 override=driver.command(dt, keys, limit) if manual else None)
-                link.set(res.command.wheel, res.command.speed, allow_reverse=manual)
+                reverse_ok = manual or res.command.allow_reverse  # autonomous: only the lost-line recovery
+                link.set(res.command.wheel, res.command.speed, allow_reverse=reverse_ok)
                 speed = max(-limit, min(res.command.speed, limit))
-                if not manual:
+                if not reverse_ok:
                     speed = max(0.0, speed)
                 sent_wheel, sent_speed = (res.command.wheel, speed) if link.armed else (50.0, 0.0)
                 times.append(res.process_ms)
