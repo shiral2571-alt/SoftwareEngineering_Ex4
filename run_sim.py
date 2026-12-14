@@ -78,7 +78,7 @@ def compose_view(overlay: np.ndarray, top: np.ndarray, max_width: int = 1600, le
 
 
 def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, record: bool) -> dict:
-    road = cfg.vision.road_width_board if style == "board" else cfg.vision.road_width_mat
+    road = cfg.vision.road_width_mat if style == "mat" else cfg.vision.road_width_board
     track = Track.make(track_kind, style=style, road_width=road)
     sim = Simulator(track, cfg.sim, cfg.vision, seed=seed)
     sim.reset()  # random place on the track, random direction (SRS FR-10a)
@@ -159,7 +159,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--track", help="oval | course | square[:r] | snake[:r] | random:<seed> (default: course;\n"
                                     "with --runs: random tracks, or this track from different start points)")
-    ap.add_argument("--style", default="board", choices=["board", "mat"])
+    ap.add_argument("--style", default="board", choices=["board", "pink", "mat"])
     ap.add_argument("--seed", type=int, default=0, help="start point, lighting and noise")
     ap.add_argument("--duration", type=float, help="seconds (default: 60 like the race; no limit with --manual)")
     ap.add_argument("--manual", action="store_true", help="start in manual mode: drive with the keyboard")

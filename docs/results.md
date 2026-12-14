@@ -243,3 +243,19 @@ So: no harm in the simulator, the car cuts the inside a little more, but no clea
 simulated car already manages 90 deg corners. The snake fails for another reason: in tight S-bends next to
 another stretch of track, the detector jumps between stretches. **Needs a test on the real car**
 (`[control] corners = false` switches it off for comparison).
+
+### The pink board in the simulator (2026-12-14)
+
+Built from a top-down photo (`run_sim.py --track pink --style pink`): road 3 h, two hairpins (almost
+180 deg, both LEFT turns when driven the "normal" way) on the left; the tightest has only 3.9 h between
+road centers (centerline radius ~1.9 h) and less than 1 h between the two parallel stretches' edges.
+
+Every variant fails (6 start points, 30 s each): car-like (weak left, dead zone, latency) with/without
+corner look-ahead at 30 % and 40 %, a symmetric car, even a car with sharper steering (38 deg), and a
+stronger preference for the previous line (`start_dist_weight` 3, 6): **0/6**.
+
+Traces show why: the car does not mainly fail on steering, it **jumps to the wrong stretch**: at the
+second 90 deg of a hairpin it continues straight, or it switches to the parallel road just next to it
+(its dashed line is clearly in view). Same as seen on the car ("it gets lost after detecting a wrong
+line"). Next: find what tells the right line from the wrong one in these frames (continuity over time,
+the solid edge between the two roads, the car's own motion), before more steering changes.

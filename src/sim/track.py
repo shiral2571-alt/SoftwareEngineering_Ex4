@@ -94,6 +94,13 @@ def _snake(radius: float = 3.0) -> np.ndarray:
     return _rounded_polygon([(0, 0), (26, 0), (26, 18), (17, 18), (17, 9), (9, 9), (9, 18), (0, 18)], radius)
 
 
+def _pink(radius: float = 1.9) -> np.ndarray:
+    """The pink board of 2026-12-14 (photo), in camera heights: road 3 h = 210 photo pixels.
+    Two hairpins (almost 180 deg) on the left; the tightest has only 3.9 h between road centers."""
+    px = [(1000, 1400), (1000, 180), (200, 180), (200, 455), (680, 455), (680, 1080), (200, 1080), (200, 1400)]
+    return _rounded_polygon([(x / 70.0, y / 70.0) for x, y in px], radius)
+
+
 def _random(seed: int, road_width: float) -> np.ndarray:
     """A smooth, non-crossing loop: radius varies smoothly with the angle around the center."""
     rng = np.random.default_rng(seed)
@@ -161,6 +168,8 @@ class Track:
             pts = _square(float(kind.split(":", 1)[1]) if ":" in kind else 3.0)
         elif kind.startswith("snake"):
             pts = _snake(float(kind.split(":", 1)[1]) if ":" in kind else 3.0)
+        elif kind.startswith("pink"):
+            pts = _pink(float(kind.split(":", 1)[1]) if ":" in kind else 1.9)
         elif kind.startswith("random"):
             seed = int(kind.split(":", 1)[1]) if ":" in kind else 0
             pts = _random(seed, road_width)
@@ -199,7 +208,7 @@ class Track:
             return np.round((pts - lo) * ppu * 16).astype(np.int32).reshape(-1, 1, 2)  # 4-bit subpixel
 
         half = self.road_width / 2
-        if self.style == "board":
+        if self.style in ("board", "pink"):
             floor = np.array([95, 110, 125], np.uint8)  # wooden floor (BGR)
             img = np.empty((h, w, 3), np.uint8)
             img[:] = floor
@@ -209,7 +218,8 @@ class Track:
             board_hi = self.center.max(axis=0) + (half + 1.5)
             p0 = tuple(((board_lo - lo) * ppu).astype(int))
             p1 = tuple(((board_hi - lo) * ppu).astype(int))
-            cv2.rectangle(img, p0, p1, (232, 234, 234), -1)
+            board_color = (190, 150, 245) if self.style == "pink" else (232, 234, 234)  # BGR
+            cv2.rectangle(img, p0, p1, board_color, -1)
             ink = (28, 28, 30)
         else:
             floor = np.array([60, 45, 40], np.uint8)

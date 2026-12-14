@@ -54,7 +54,7 @@ class Simulator:
     def __init__(self, track: Track, cfg: SimConfig, vision: VisionConfig, seed: int = 0):
         self.track, self.cfg, self.vision = track, cfg, vision
         self.rng = np.random.default_rng(seed)
-        board = track.style == "board"
+        board = track.style in ("board", "pink")
         period = vision.dash_period_board if board else vision.dash_period_mat
         self.floor_img, self.world_to_px, self.floor_color = track.draw(
             cfg.ppu, period, cfg.dash_fraction, cfg.line_width, seed=seed)

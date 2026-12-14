@@ -144,6 +144,8 @@ Decisions so far:
   early, cutting the inside (`[control] corners`, `corner_*`). Sim: no harm (1.6 too early), but no clear gain
   either: sim cars already take 90 deg corners; the sim `snake` track (S-bends of 90 deg) still fails 0/6 from
   detection confusion between nearby stretches. To verify on the car (pink track: weak, late turn, EDGES mode).
+- Sim track `pink` (style `pink`) = the pink board from a photo: 0/6 for every controller variant; traces show
+  the detector jumping to a wrong stretch (parallel road < 1 h away, hairpin exits). Next = detection, not steering.
 - Sim tracks `square[:r]`, `snake[:r]` (90 deg corners); `run_sim.py --runs N --track T` = N start points.
 - **Previous note (2026-12-10):** drives on WL_FPV_CAR_64898598 now hold the center well (median error 0.26 h) but
   leave the road at the sharp ~90 deg right corner: steering starts too late/too weak (61 % one second
