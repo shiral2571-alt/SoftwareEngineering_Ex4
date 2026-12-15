@@ -144,6 +144,11 @@ Decisions so far:
   early, cutting the inside (`[control] corners`, `corner_*`). Sim: no harm (1.6 too early), but no clear gain
   either: sim cars already take 90 deg corners; the sim `snake` track (S-bends of 90 deg) still fails 0/6 from
   detection confusion between nearby stretches. To verify on the car (pink track: weak, late turn, EDGES mode).
+- **Path memory + corner planning (2026-12-15, default):** remember the line seen clearly and move it with
+  the car's estimated motion (`[control] odo_*`, calibrate `odo_speed_full` on the car); follow the memory
+  when the view is unclear, continuing a bend that left the view. Drive a smoothed line inside the edges
+  (margin 0.6 h), aiming 3 h along it. Sim pink: 1 -> 10 laps (still not passing), others 6/6. The corner
+  look-ahead and sharp-turn rules below are now off by default.
 - **Sharp turn rule (2026-12-15):** the line asks for |wheel-50| >= 30 % for 4 frames -> full lock and commit
   (keep it even if the line is lost) until the line ahead is straight again (max 10 s). Car: hairpins sat at
   82-90 % for 5-6 s (bend out of view); by hand they were 7-8 s of full lock. Sim course/square/random 6/6.

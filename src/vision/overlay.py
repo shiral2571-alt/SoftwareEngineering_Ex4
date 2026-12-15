@@ -14,7 +14,7 @@ WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
 RED = (0, 0, 255)
 GREEN = (0, 200, 0)
-MODE_COLORS = {"dashed": GREEN, "edges": (0, 200, 255), "hold": (0, 140, 255), "lost": RED}
+MODE_COLORS = {"dashed": GREEN, "edges": (0, 200, 255), "hold": (0, 140, 255), "lost": RED, "memory": (255, 120, 200)}
 
 
 def _text(img, text, org, size, color=WHITE, thick=2):
@@ -62,6 +62,11 @@ def draw_overlay(
         pts = np.array(lane.path, np.int32).reshape(-1, 1, 2)
         cv2.polylines(img, [pts], False, BLACK, 5 * t + 4, cv2.LINE_AA)
         cv2.polylines(img, [pts], False, YELLOW, 5 * t, cv2.LINE_AA)
+
+    # planned line (corner planning), magenta
+    if cmd.plan is not None and len(cmd.plan) >= 2:
+        pts = np.array(cmd.plan, np.int32).reshape(-1, 1, 2)
+        cv2.polylines(img, [pts], False, (255, 0, 255), 2 * t, cv2.LINE_AA)
 
     # target point and steering ray
     ox, oy = int(lane.origin[0]), int(lane.origin[1])

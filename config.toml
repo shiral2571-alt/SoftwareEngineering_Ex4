@@ -21,7 +21,7 @@ steer_gain = 1.0      # multiplier on the pure-pursuit steering (1 = pure geomet
 # Sharp corners: if the line ahead bends by >= corner_angle_deg within corner_preview (h), slow to
 # corner_speed x the limit; within corner_turn_in x the car's turning radius, steer at FULL LOCK
 # (turn in early, cutting the inside). Bigger corner_turn_in = start turning sooner (car 2026-12-15: 1.3 was ~1 s late).
-corners = true
+corners = false  # old corner rules; replaced by plan + memory below
 corner_angle_deg = 40.0
 corner_preview = 6.0
 corner_turn_in = 1.6
@@ -30,11 +30,21 @@ corner_speed = 0.6
 # in a row -> FULL LOCK, and keep it (sharp_commit) until the line ahead runs straight again, even if
 # the line is lost mid-turn (pink hairpins: ~7 s of full lock by hand; the line alone gave ~85 %).
 # sharp_from = 0 turns it off. corner_commit = the same from the look-ahead (sim: turned too far).
-sharp_from = 30.0
+sharp_from = 0.0
 sharp_frames = 4
 sharp_commit = true
 corner_commit = false
 corner_hold_max = 10.0  # s; then back to normal driving
+# Path memory + corner planning (2026-12-15): remember the line seen ahead and move it with the car
+# (it keeps a bend going when the camera can no longer see it), and drive a smoothed line inside the
+# road edges, aiming plan_lookahead h ALONG it. odo_speed_full (h/s at Speed 100 %) must match the car.
+memory = true
+plan = true
+plan_lookahead = 3.0
+plan_margin = 0.6       # h kept from each edge line
+memory_max_dist = 10.0  # h driven without a clear view -> forget
+odo_speed_full = 20.0   # h/s at Speed 100 % (simulator value; CALIBRATE on the real car)
+odo_latency_frames = 2
 # Line lost: "reverse" = back up straight until the line is seen again; "circle" = old slow circle.
 lost_mode = "reverse"
 reverse_speed = 30.0  # % of the car's reverse range

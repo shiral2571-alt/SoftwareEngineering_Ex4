@@ -111,7 +111,7 @@ class ControlConfig:
     # Sharp corners: look along the line ahead; if it turns by >= corner_angle_deg within
     # corner_preview (h), slow down to corner_speed x the limit, and when the corner is within
     # corner_turn_in x the car's turning radius, steer at full lock (turn in early, cutting inside).
-    corners: bool = True
+    corners: bool = False  # superseded by plan + memory (sim pink: 1 lap with it, 10 without)
     corner_angle_deg: float = 40.0
     corner_preview: float = 6.0
     corner_turn_in: float = 1.6  # car 2026-12-15: 1.3 turned ~1 s late; sim course/square/random 6/6 at 30 %
@@ -129,9 +129,32 @@ class ControlConfig:
     # The line alone asks for |wheel - 50| >= sharp_from (%) for sharp_frames frames in a row -> full lock
     # and commit, like a corner. Car 2026-12-15: hairpins held at 82-90 % for 5-6 s (bend out of view).
     # 0 = off.
-    sharp_from: float = 30.0
+    sharp_from: float = 0.0  # off: superseded by plan + memory (was 30)
     sharp_frames: int = 4
     sharp_commit: bool = True
+    # Path memory (src/control/memory.py): keep following the line seen ahead when the view is unclear
+    # (mid-hairpin the camera looks off the board). The car's motion is estimated from the commands:
+    # odo_speed_full = h per second at Speed 100 % (sim: [sim] max_speed; CALIBRATE on the real car),
+    # odo_latency_frames = frames until a command acts, odo_speed_time = speed lag (s).
+    # Corner planning (src/control/planner.py): steer toward a point plan_lookahead h ALONG a smoothed
+    # line that stays within (road width / 2 - plan_margin) h of the middle line (enter wide, cut the
+    # inside, exit wide), instead of a point `lookahead` h away in a straight line.
+    plan: bool = True
+    plan_lookahead: float = 3.0
+    plan_margin: float = 0.6
+    plan_iterations: int = 60
+    plan_feedforward: bool = False  # sim: course 6/6 -> 2/6 with it. Steer at least the planned line's own bend (between start..end h ahead)
+    plan_ff_start: float = 0.5
+    plan_ff_end: float = 2.5
+    memory: bool = True
+    memory_max_dist: float = 10.0  # h driven without a clear view -> forget (a hairpin is ~8 h long)
+    memory_min_ahead: float = 1.0  # h of remembered line ahead needed to use it
+    memory_join: float = 0.8  # h: remembered line continues what is seen if its end is this close
+    memory_extend: float = 3.0  # h: continue the remembered line past its end (with its last curvature)
+    memory_extend_turn: float = 180.0  # deg: at most this much more turning, until the line is seen clearly
+    odo_speed_full: float = 20.0
+    odo_latency_frames: int = 2
+    odo_speed_time: float = 0.3
     # What to do when the line is lost: "reverse" = back up straight (the way the car came) until the
     # line is seen again; "circle" = the slow circle above. Reverse is the only reverse an autonomous
     # run may use.
