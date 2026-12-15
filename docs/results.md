@@ -275,3 +275,49 @@ so the steering flips side every few frames. Fix: **hysteresis** in the detector
 from the one followed so far is trusted only after 5 frames in a row (else the previous line is held).
 Replaying drive 184938: line jumps **92 → 10**. Simulator: random and course still 6/6; the pink
 track in the sim still 0/6 (its hairpins are also very tight for the simulated car). To test on the car.
+
+### Pink board hairpins (2026-12-15): hold full lock through the turn
+
+- Manual drive 2026-12-14: after 60 s, no reverse at all; each hairpin was **7-8 s of continuous full lock
+  at 30 %** (one lap ~27 s). So the hairpins can be driven forward; the car's circle is small enough.
+- Auto drives: full lock only 1-3 s at a time; mid-hairpin the line is unclear (other roads, board edge).
+- Car drive 20261215-192126 (limit 30): in both sharp turns the wheel stayed at **82-90 % for 5-6 s** in
+  EDGES mode: only a short, almost straight piece of line was visible, so the look-ahead saw no bend.
+  The look-ahead fired only at 64.8 s (then 100 % for 9.4 s, too late: the car left the board).
+- Fix: **sharp turn** rule. The line asks for |wheel - 50| >= 30 % for 4 frames in a row -> full lock, and
+  **commit** to it (keep full lock even if the line is lost) until the line ahead runs straight ahead again
+  (within 35 deg, nearest point within 2 h, 2 frames), at most 10 s. Replay: full lock from 26.9 s (was
+  85 % until 34 s) and from 57.9 s (was 64.8 s).
+- Simulator (6 starts, car-like config):
+
+| Variant | course | square | random | pink |
+|---|---|---|---|---|
+| no commit (before) | 6/6 | 6/6 | 6/6 | 0/6 |
+| commit from the look-ahead | 6/6 | 3/6 | 6/6 | 0/6 |
+| + sharp rule, hold_min 0.5 s | 4/6 | 3/6 | 6/6 | 0/6 |
+| **sharp rule commits, look-ahead does not (default)** | **6/6** | **6/6** | **6/6** | 0/6 |
+
+  Committing from the look-ahead turned too far in 90 deg corners (it starts early, then holds full lock).
+  The sim pink track still fails from detection (wrong stretch), as before. To verify on the car.
+- Slow: at 18 % the car turned only ~90 deg in 9 s of full lock; test with limit 30.
+
+**Off the board (drive 20261215-192126, 28-43 s):** the line followed was not the board edge but the board's
+**outermost solid line** (the car had left the board, so it was the only line in view). The edge fallback
+puts the road half a road width *toward the car*, i.e. on the floor beside the board. Tried: choose the
+side that looks like the board (brightness + saturation, then Lab distance to the board color learned
+around the dashes). Not reliable with this camera: the light grey floor and the washed-out pink differ by
+only ~10-15 Lab units, and tile seams on the floor were sometimes taken as dashes (board color drifted).
+Not merged; keeping the car on the board (sharp-turn commit) is the fix for now.
+
+### Car drives 20261215-195609 (sharp-turn rule on, limit 30)
+
+- **Passed:** the bottom-left corner and the top-left hairpin, on the board (`TURNING RIGHT` 9.3 s at full lock,
+  camera turned ~180 deg); the left S-bends (`SHARP LEFT` at each).
+- **Failed 1:** right hairpin straight after a left S-bend: the wheel was still ~20 % (left) until 103.9 s, full lock
+  right only from 104.6 s (~1 s late) -> off the top edge. At 18 % the car turns ~90 deg in 6-8 s.
+- **Failed 2:** after the hairpin, in the open pink area with the line ~2 h to the right, the wheel stayed at
+  69-71 % (below the 80 % sharp threshold): forward -> line leaves the view -> reverse, 4 times.
+- Both: the real car turns less than the controller expects.
+- Sim at 30 % (course / square / random): baseline 6/6 6/6 6/6; sharp_from 20: 6/6 0/6 6/6; steer_gain 1.3:
+  6/6 0/6 6/6; **corner_turn_in 1.6: 6/6 6/6 6/6 -> new default**. Stronger steering breaks the sim square,
+  but the sim car steers exactly as the controller assumes; next: measure the real car's full-lock circle.

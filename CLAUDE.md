@@ -144,6 +144,10 @@ Decisions so far:
   early, cutting the inside (`[control] corners`, `corner_*`). Sim: no harm (1.6 too early), but no clear gain
   either: sim cars already take 90 deg corners; the sim `snake` track (S-bends of 90 deg) still fails 0/6 from
   detection confusion between nearby stretches. To verify on the car (pink track: weak, late turn, EDGES mode).
+- **Sharp turn rule (2026-12-15):** the line asks for |wheel-50| >= 30 % for 4 frames -> full lock and commit
+  (keep it even if the line is lost) until the line ahead is straight again (max 10 s). Car: hairpins sat at
+  82-90 % for 5-6 s (bend out of view); by hand they were 7-8 s of full lock. Sim course/square/random 6/6.
+  Committing from the look-ahead (`corner_commit`) is off: sim square 3/6 (turned too far).
 - Line-jump hysteresis (`[vision] jump_distance 1.2 h, jump_confirm_frames 5`): on the pink board the line
   flickered between two roads (92 jumps in one drive -> steering flipped); with it 10. Corner/reverse/jump
   settings are listed in config.toml so they can be tuned without reading src/config.py.

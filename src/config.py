@@ -114,8 +114,24 @@ class ControlConfig:
     corners: bool = True
     corner_angle_deg: float = 40.0
     corner_preview: float = 6.0
-    corner_turn_in: float = 1.3  # sim: 1.3 cuts the inside a little, 1.6 already too early
+    corner_turn_in: float = 1.6  # car 2026-12-15: 1.3 turned ~1 s late; sim course/square/random 6/6 at 30 %
     corner_speed: float = 0.6
+    # Commit to a corner once full lock starts: keep full lock until the line ahead runs straight ahead
+    # (within corner_exit_deg, nearest point within corner_exit_offset h) for corner_exit_frames frames,
+    # after at least corner_hold_min s; give up after corner_hold_max s. Pink-board hairpins took ~7 s
+    # of full lock by hand at 30 %; following the line frame by frame let go after 1-3 s.
+    corner_commit: bool = False  # sim square 6/6 -> 3/6 with it (turned too far); sharp_commit instead
+    corner_hold_min: float = 0.1
+    corner_hold_max: float = 10.0
+    corner_exit_deg: float = 35.0
+    corner_exit_offset: float = 2.0
+    corner_exit_frames: int = 2
+    # The line alone asks for |wheel - 50| >= sharp_from (%) for sharp_frames frames in a row -> full lock
+    # and commit, like a corner. Car 2026-12-15: hairpins held at 82-90 % for 5-6 s (bend out of view).
+    # 0 = off.
+    sharp_from: float = 30.0
+    sharp_frames: int = 4
+    sharp_commit: bool = True
     # What to do when the line is lost: "reverse" = back up straight (the way the car came) until the
     # line is seen again; "circle" = the slow circle above. Reverse is the only reverse an autonomous
     # run may use.
