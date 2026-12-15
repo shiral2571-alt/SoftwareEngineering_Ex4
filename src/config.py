@@ -69,6 +69,11 @@ class VisionConfig:
 
     # Keep the last good line for this many frames when detection fails.
     hold_frames: int = 8
+    # Hysteresis against flicker between two roads (seen on the pink board): a line that jumps more
+    # than jump_distance (h) away from the line followed so far is trusted only after it is seen in
+    # jump_confirm_frames frames in a row; until then the previous line is kept.
+    jump_distance: float = 1.2
+    jump_confirm_frames: int = 5
 
 
 @dataclass
@@ -103,6 +108,14 @@ class ControlConfig:
     search_speed: float = 20.0  # %
     search_wheel: float = 35.0  # % from straight
     search_time: float = 8.0  # s (about one full circle at the defaults)
+    # Sharp corners: look along the line ahead; if it turns by >= corner_angle_deg within
+    # corner_preview (h), slow down to corner_speed x the limit, and when the corner is within
+    # corner_turn_in x the car's turning radius, steer at full lock (turn in early, cutting inside).
+    corners: bool = True
+    corner_angle_deg: float = 40.0
+    corner_preview: float = 6.0
+    corner_turn_in: float = 1.3  # sim: 1.3 cuts the inside a little, 1.6 already too early
+    corner_speed: float = 0.6
     # What to do when the line is lost: "reverse" = back up straight (the way the car came) until the
     # line is seen again; "circle" = the slow circle above. Reverse is the only reverse an autonomous
     # run may use.

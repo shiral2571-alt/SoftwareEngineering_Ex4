@@ -37,7 +37,7 @@ class SimBackend:
         from src.sim.simulator import Simulator
         from src.sim.track import Track
 
-        road = cfg.vision.road_width_board if style == "board" else cfg.vision.road_width_mat
+        road = cfg.vision.road_width_mat if style == "mat" else cfg.vision.road_width_board
         self.track_name = track
         self.sim = Simulator(Track.make(track, style=style, road_width=road), cfg.sim, cfg.vision, seed=seed)
         self.sim.reset()

@@ -72,3 +72,20 @@ def test_image_path_matches_ground_path():
 def test_forced_track_type():
     lane = LaneDetector(VisionConfig(track="board")).detect(track_frame(board=True))
     assert lane.surface == "board"
+
+
+def test_sudden_jump_to_another_road_needs_confirmation():
+    """Flicker between two roads (pink board): a far line is trusted only after a few frames."""
+    det = LaneDetector(VisionConfig(jump_distance=1.2, jump_confirm_frames=5))
+    for _ in range(3):
+        assert det.detect(track_frame(center_shift=0.0)).mode == DASHED
+    jumped = [det.detect(track_frame(center_shift=2.5)) for _ in range(5)]
+    assert [r.mode for r in jumped[:4]] == [HOLD] * 4  # keeps the previous line
+    assert abs(x_at(jumped[0], 4)) < 0.3
+    assert jumped[4].mode == DASHED and abs(x_at(jumped[4], 4) - 2.5) < 0.4  # persistent: accepted
+
+
+def test_small_moves_are_not_jumps():
+    det = LaneDetector(VisionConfig())
+    for shift in (0.0, 0.3, 0.6, 0.9, 1.2):
+        assert det.detect(track_frame(center_shift=shift)).mode == DASHED

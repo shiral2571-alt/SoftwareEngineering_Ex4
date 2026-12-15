@@ -220,3 +220,58 @@ On a car that drifts off in turns (weak steering, no compensation) both modes pa
 detector still sees *some* line, so the car is not "lost" and the recovery does not start.
 **Not yet tried on the real car**; the reverse throttle (`throttle_reverse_min` 0x7C) may need tuning like
 the forward one.
+
+### Sharp corners: turn in early (2026-12-14)
+
+On the pink board (screenshot): EDGES mode, a sharp right corner ahead, but the wheel only at 78.5 % and
+the turn started late. The user drove the same board by hand: it is possible when turning in early.
+
+Change: the controller looks along the detected line. If it bends by >= 40 deg within 6 h, the car slows to
+0.6 x the speed limit; once the corner is within 1.3 x the car's turning radius (per side, so the weak side
+starts sooner), it steers at full lock, before the line itself turns (cutting the inside).
+
+Simulator, car-like settings (left 0.8, 10 % dead zone, 3 frames latency, 40 %), 6 start points each:
+
+| Track | Corners off | Corners on (turn-in 1.3) | turn-in 1.6 |
+|---|---|---|---|
+| square (four 90 deg) | 6/6, 0.26 h | 6/6, 0.28 h | 5/6 |
+| course | 6/6 | 6/6 | 6/6 |
+| random | 6/6 | 6/6 | 6/6 |
+| snake (90 deg S-bends) | 0/6 | 0/6 | – |
+
+So: no harm in the simulator, the car cuts the inside a little more, but no clear gain either. The
+simulated car already manages 90 deg corners. The snake fails for another reason: in tight S-bends next to
+another stretch of track, the detector jumps between stretches. **Needs a test on the real car**
+(`[control] corners = false` switches it off for comparison).
+
+### The pink board in the simulator (2026-12-14)
+
+Built from a top-down photo (`run_sim.py --track pink --style pink`): road 3 h, two hairpins (almost
+180 deg, both LEFT turns when driven the "normal" way) on the left; the tightest has only 3.9 h between
+road centers (centerline radius ~1.9 h) and less than 1 h between the two parallel stretches' edges.
+
+Every variant fails (6 start points, 30 s each): car-like (weak left, dead zone, latency) with/without
+corner look-ahead at 30 % and 40 %, a symmetric car, even a car with sharper steering (38 deg), and a
+stronger preference for the previous line (`start_dist_weight` 3, 6): **0/6**.
+
+Traces show why: the car does not mainly fail on steering, it **jumps to the wrong stretch**: at the
+second 90 deg of a hairpin it continues straight, or it switches to the parallel road just next to it
+(its dashed line is clearly in view). Same as seen on the car ("it gets lost after detecting a wrong
+line"). Next: find what tells the right line from the wrong one in these frames (continuity over time,
+the solid edge between the two roads, the car's own motion), before more steering changes.
+
+### Car drives on the pink board (2026-12-14, evening): flicker between roads
+
+Replaying the three drives through the current code:
+
+| Drive | Line jumps > 1.2 h between frames | Note |
+|---|---|---|
+| 175204 (auto, before corner logic) | 130 | |
+| 175507 (manual) | 100 | |
+| 184938 (auto, corner logic on) | 92 | corner mode only 123 frames (brief flashes); reverse worked |
+
+The detected line **flickers between two roads** (e.g. frames 240–249: wheel 73.7 → 12.9 → 79.8 → 72.6 %),
+so the steering flips side every few frames. Fix: **hysteresis** in the detector: a line more than 1.2 h
+from the one followed so far is trusted only after 5 frames in a row (else the previous line is held).
+Replaying drive 184938: line jumps **92 → 10**. Simulator: random and course still 6/6; the pink
+track in the sim still 0/6 (its hairpins are also very tight for the simulated car). To test on the car.

@@ -63,6 +63,44 @@ def _course() -> np.ndarray:
     return _catmull_rom_closed(ctrl)
 
 
+def _rounded_polygon(vertices, radius: float) -> np.ndarray:
+    """Closed path through straight sides whose corners are circular arcs of `radius` (h)."""
+    v = np.asarray(vertices, float)
+    n = len(v)
+    out = []
+    for i in range(n):
+        a, p, b = v[i - 1], v[i], v[(i + 1) % n]
+        u1, u2 = (a - p) / np.hypot(*(a - p)), (b - p) / np.hypot(*(b - p))
+        half = math.acos(float(np.clip(np.dot(u1, u2), -1, 1))) / 2
+        t = radius / math.tan(half)  # distance from the corner to where the arc starts
+        bis = (u1 + u2) / np.hypot(*(u1 + u2))
+        c = p + bis * radius / math.sin(half)
+        t1, t2 = p + u1 * t, p + u2 * t
+        a1, a2 = math.atan2(*(t1 - c)[::-1]), math.atan2(*(t2 - c)[::-1])
+        d = (a2 - a1 + math.pi) % (2 * math.pi) - math.pi  # the short way round
+        for k in np.linspace(0, 1, 30):
+            ang = a1 + d * k
+            out.append(c + radius * np.array([math.cos(ang), math.sin(ang)]))
+    return np.array(out)
+
+
+def _square(radius: float = 3.0) -> np.ndarray:
+    """Rectangle with four 90 degree corners."""
+    return _rounded_polygon([(0, 0), (22, 0), (22, 16), (0, 16)], radius)
+
+
+def _snake(radius: float = 3.0) -> np.ndarray:
+    """Loop with a U-shaped notch: 90 degree corners to both sides (like the pink board)."""
+    return _rounded_polygon([(0, 0), (26, 0), (26, 18), (17, 18), (17, 9), (9, 9), (9, 18), (0, 18)], radius)
+
+
+def _pink(radius: float = 1.9) -> np.ndarray:
+    """The pink board of 2026-12-14 (photo), in camera heights: road 3 h = 210 photo pixels.
+    Two hairpins (almost 180 deg) on the left; the tightest has only 3.9 h between road centers."""
+    px = [(1000, 1400), (1000, 180), (200, 180), (200, 455), (680, 455), (680, 1080), (200, 1080), (200, 1400)]
+    return _rounded_polygon([(x / 70.0, y / 70.0) for x, y in px], radius)
+
+
 def _random(seed: int, road_width: float) -> np.ndarray:
     """A smooth, non-crossing loop: radius varies smoothly with the angle around the center."""
     rng = np.random.default_rng(seed)
@@ -126,11 +164,17 @@ class Track:
             pts = _oval()
         elif kind == "course":
             pts = _course()
+        elif kind.startswith("square"):
+            pts = _square(float(kind.split(":", 1)[1]) if ":" in kind else 3.0)
+        elif kind.startswith("snake"):
+            pts = _snake(float(kind.split(":", 1)[1]) if ":" in kind else 3.0)
+        elif kind.startswith("pink"):
+            pts = _pink(float(kind.split(":", 1)[1]) if ":" in kind else 1.9)
         elif kind.startswith("random"):
             seed = int(kind.split(":", 1)[1]) if ":" in kind else 0
             pts = _random(seed, road_width)
         else:
-            raise ValueError(f"unknown track {kind!r} (use oval, course, random:<seed>)")
+            raise ValueError(f"unknown track {kind!r} (use oval, course, square[:r], snake[:r], random:<seed>)")
         return cls(pts, name=kind, style=style, road_width=road_width)
 
     # ------------------------------------------------------------ geometry
@@ -164,7 +208,7 @@ class Track:
             return np.round((pts - lo) * ppu * 16).astype(np.int32).reshape(-1, 1, 2)  # 4-bit subpixel
 
         half = self.road_width / 2
-        if self.style == "board":
+        if self.style in ("board", "pink"):
             floor = np.array([95, 110, 125], np.uint8)  # wooden floor (BGR)
             img = np.empty((h, w, 3), np.uint8)
             img[:] = floor
@@ -174,7 +218,8 @@ class Track:
             board_hi = self.center.max(axis=0) + (half + 1.5)
             p0 = tuple(((board_lo - lo) * ppu).astype(int))
             p1 = tuple(((board_hi - lo) * ppu).astype(int))
-            cv2.rectangle(img, p0, p1, (232, 234, 234), -1)
+            board_color = (190, 150, 245) if self.style == "pink" else (232, 234, 234)  # BGR
+            cv2.rectangle(img, p0, p1, board_color, -1)
             ink = (28, 28, 30)
         else:
             floor = np.array([60, 45, 40], np.uint8)
