@@ -114,7 +114,7 @@ class ControlConfig:
     corners: bool = True
     corner_angle_deg: float = 40.0
     corner_preview: float = 6.0
-    corner_turn_in: float = 1.3  # sim: 1.3 cuts the inside a little, 1.6 already too early
+    corner_turn_in: float = 1.6  # car 2026-12-15: 1.3 turned ~1 s late; sim course/square/random 6/6 at 30 %
     corner_speed: float = 0.6
     # Commit to a corner once full lock starts: keep full lock until the line ahead runs straight ahead
     # (within corner_exit_deg, nearest point within corner_exit_offset h) for corner_exit_frames frames,

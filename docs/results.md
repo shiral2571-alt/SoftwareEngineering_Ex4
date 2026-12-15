@@ -308,3 +308,16 @@ side that looks like the board (brightness + saturation, then Lab distance to th
 around the dashes). Not reliable with this camera: the light grey floor and the washed-out pink differ by
 only ~10-15 Lab units, and tile seams on the floor were sometimes taken as dashes (board color drifted).
 Not merged; keeping the car on the board (sharp-turn commit) is the fix for now.
+
+### Car drives 20261215-195609 (sharp-turn rule on, limit 30)
+
+- **Passed:** the bottom-left corner and the top-left hairpin, on the board (`TURNING RIGHT` 9.3 s at full lock,
+  camera turned ~180 deg); the left S-bends (`SHARP LEFT` at each).
+- **Failed 1:** right hairpin straight after a left S-bend: the wheel was still ~20 % (left) until 103.9 s, full lock
+  right only from 104.6 s (~1 s late) -> off the top edge. At 18 % the car turns ~90 deg in 6-8 s.
+- **Failed 2:** after the hairpin, in the open pink area with the line ~2 h to the right, the wheel stayed at
+  69-71 % (below the 80 % sharp threshold): forward -> line leaves the view -> reverse, 4 times.
+- Both: the real car turns less than the controller expects.
+- Sim at 30 % (course / square / random): baseline 6/6 6/6 6/6; sharp_from 20: 6/6 0/6 6/6; steer_gain 1.3:
+  6/6 0/6 6/6; **corner_turn_in 1.6: 6/6 6/6 6/6 -> new default**. Stronger steering breaks the sim square,
+  but the sim car steers exactly as the controller assumes; next: measure the real car's full-lock circle.
