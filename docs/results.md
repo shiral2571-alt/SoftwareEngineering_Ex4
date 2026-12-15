@@ -300,3 +300,11 @@ track in the sim still 0/6 (its hairpins are also very tight for the simulated c
   Committing from the look-ahead turned too far in 90 deg corners (it starts early, then holds full lock).
   The sim pink track still fails from detection (wrong stretch), as before. To verify on the car.
 - Slow: at 18 % the car turned only ~90 deg in 9 s of full lock; test with limit 30.
+
+**Off the board (drive 20261215-192126, 28-43 s):** the line followed was not the board edge but the board's
+**outermost solid line** (the car had left the board, so it was the only line in view). The edge fallback
+puts the road half a road width *toward the car*, i.e. on the floor beside the board. Tried: choose the
+side that looks like the board (brightness + saturation, then Lab distance to the board color learned
+around the dashes). Not reliable with this camera: the light grey floor and the washed-out pink differ by
+only ~10-15 Lab units, and tile seams on the floor were sometimes taken as dashes (board color drifted).
+Not merged; keeping the car on the board (sharp-turn commit) is the fix for now.
