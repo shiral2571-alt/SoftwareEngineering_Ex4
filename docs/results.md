@@ -275,3 +275,28 @@ so the steering flips side every few frames. Fix: **hysteresis** in the detector
 from the one followed so far is trusted only after 5 frames in a row (else the previous line is held).
 Replaying drive 184938: line jumps **92 → 10**. Simulator: random and course still 6/6; the pink
 track in the sim still 0/6 (its hairpins are also very tight for the simulated car). To test on the car.
+
+### Pink board hairpins (2026-12-15): hold full lock through the turn
+
+- Manual drive 2026-12-14: after 60 s, no reverse at all; each hairpin was **7-8 s of continuous full lock
+  at 30 %** (one lap ~27 s). So the hairpins can be driven forward; the car's circle is small enough.
+- Auto drives: full lock only 1-3 s at a time; mid-hairpin the line is unclear (other roads, board edge).
+- Car drive 20261215-192126 (limit 30): in both sharp turns the wheel stayed at **82-90 % for 5-6 s** in
+  EDGES mode: only a short, almost straight piece of line was visible, so the look-ahead saw no bend.
+  The look-ahead fired only at 64.8 s (then 100 % for 9.4 s, too late: the car left the board).
+- Fix: **sharp turn** rule. The line asks for |wheel - 50| >= 30 % for 4 frames in a row -> full lock, and
+  **commit** to it (keep full lock even if the line is lost) until the line ahead runs straight ahead again
+  (within 35 deg, nearest point within 2 h, 2 frames), at most 10 s. Replay: full lock from 26.9 s (was
+  85 % until 34 s) and from 57.9 s (was 64.8 s).
+- Simulator (6 starts, car-like config):
+
+| Variant | course | square | random | pink |
+|---|---|---|---|---|
+| no commit (before) | 6/6 | 6/6 | 6/6 | 0/6 |
+| commit from the look-ahead | 6/6 | 3/6 | 6/6 | 0/6 |
+| + sharp rule, hold_min 0.5 s | 4/6 | 3/6 | 6/6 | 0/6 |
+| **sharp rule commits, look-ahead does not (default)** | **6/6** | **6/6** | **6/6** | 0/6 |
+
+  Committing from the look-ahead turned too far in 90 deg corners (it starts early, then holds full lock).
+  The sim pink track still fails from detection (wrong stretch), as before. To verify on the car.
+- Slow: at 18 % the car turned only ~90 deg in 9 s of full lock; test with limit 30.

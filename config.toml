@@ -26,6 +26,15 @@ corner_angle_deg = 40.0
 corner_preview = 6.0
 corner_turn_in = 1.3
 corner_speed = 0.6
+# Sharp turn: the line asks for wheel >= 50+sharp_from (or <= 50-sharp_from) for sharp_frames frames
+# in a row -> FULL LOCK, and keep it (sharp_commit) until the line ahead runs straight again, even if
+# the line is lost mid-turn (pink hairpins: ~7 s of full lock by hand; the line alone gave ~85 %).
+# sharp_from = 0 turns it off. corner_commit = the same from the look-ahead (sim: turned too far).
+sharp_from = 30.0
+sharp_frames = 4
+sharp_commit = true
+corner_commit = false
+corner_hold_max = 10.0  # s; then back to normal driving
 # Line lost: "reverse" = back up straight until the line is seen again; "circle" = old slow circle.
 lost_mode = "reverse"
 reverse_speed = 30.0  # % of the car's reverse range

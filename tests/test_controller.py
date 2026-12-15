@@ -163,3 +163,48 @@ def test_weak_side_turns_in_earlier():
 def test_corners_can_be_switched_off():
     cmd = Controller(ControlConfig(corners=False)).update(bend_lane(1.0, straight=1.5), 0.04)
     assert "CORNER" not in cmd.note and cmd.wheel < 100
+
+
+def test_committed_corner_keeps_full_lock_when_the_line_is_unclear():
+    """Pink-board hairpins: mid-turn the line is lost or wrong, but the car must keep turning."""
+    c = Controller(ControlConfig(corner_commit=True))
+    assert c.update(bend_lane(1.0, straight=1.5), 0.04).wheel == 100
+    for lane in (lost_lane(), lane_to(-2.0), lane_to(3.0, z=2.0), lost_lane()):
+        cmd = c.update(lane, 0.04)
+        assert cmd.wheel == 100 and "TURNING RIGHT" in cmd.note and cmd.speed > 0
+
+
+def test_committed_corner_ends_when_the_line_runs_straight_ahead_again():
+    c = Controller(ControlConfig(corner_commit=True, corner_hold_min=0.1, corner_exit_frames=3))
+    c.update(bend_lane(-1.0, straight=1.5), 0.04)
+    notes = [c.update(lane_to(0.1), 0.1).note for _ in range(6)]
+    assert "TURNING LEFT" in notes[0] and "TURNING" not in notes[-1]
+    assert c.update(lane_to(0.0), 0.04).wheel == pytest.approx(STRAIGHT, abs=3)
+
+
+def test_committed_corner_gives_up_after_hold_max():
+    c = Controller(ControlConfig(corner_commit=True, corner_hold_max=1.0))
+    c.update(bend_lane(1.0, straight=1.5), 0.04)
+    notes = [c.update(lost_lane(), 0.1).note for _ in range(15)]
+    assert "TURNING" in notes[0] and not any("TURNING" in n for n in notes[-4:])
+
+
+def test_corner_commit_can_be_switched_off():
+    c = Controller(ControlConfig(corner_commit=False))
+    c.update(bend_lane(1.0, straight=1.5), 0.04)
+    assert "TURNING" not in c.update(lane_to(0.0), 0.04).note
+
+
+def test_sustained_sharp_steering_goes_to_full_lock_and_commits():
+    """Car 2026-12-15: in hairpins the line alone gave ~85 % for seconds; by hand it was full lock."""
+    c = Controller(ControlConfig(sharp_from=30.0, sharp_frames=4))
+    wheels = [c.update(lane_to(3.5, z=3.0), 0.04).wheel for _ in range(5)]  # ~84 % alone
+    assert 75 < wheels[0] < 100 and wheels[-1] == 100
+    cmd = c.update(lost_lane(), 0.04)
+    assert cmd.wheel == 100 and "TURNING RIGHT" in cmd.note  # committed: keeps turning without a line
+
+
+def test_one_sharp_frame_is_not_enough():
+    c = Controller(ControlConfig(sharp_from=30.0, sharp_frames=4))
+    c.update(lane_to(3.5, z=3.0), 0.04)
+    assert c.update(lane_to(0.0), 0.04).wheel == pytest.approx(STRAIGHT, abs=3)
