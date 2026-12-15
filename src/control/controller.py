@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from src.config import ControlConfig
+from src.control.planner import point_along, racing_line, signed_curvature
 from src.vision.lane_detector import LaneResult
 
 STRAIGHT = 50.0
@@ -30,6 +31,7 @@ class Command:
     angle_deg: float = 0.0  # angle on the floor from straight ahead to the target, + = right
     note: str = ""  # shown on the overlay, e.g. "SEARCHING"
     allow_reverse: bool = False  # True only for the lost-line recovery (and manual driving)
+    plan: list | None = None  # planned line in image pixels (for the overlay), when planning is on
 
 
 def target_point(path: list[tuple[float, float]], origin: tuple[float, float], distance: float):
@@ -51,6 +53,7 @@ class Controller:
         self._last_side = 1.0  # +1 = the line was last seen to the right
         self._turn = None  # committed corner: [side, seconds in it, frames the exit looked clear]
         self._sharp = 0  # frames in a row the line asked for a sharp turn (+ right, - left)
+        self.road_width = {"board": 3.0, "mat": 5.6}  # h between the edge lines (set from [vision])
 
     def reset(self) -> None:
         self._prev_angle = 0.0
@@ -107,13 +110,29 @@ class Controller:
         self._lost_time = 0.0
 
         corner = self._corner_ahead(lane.path_ground) if cfg.corners else None
-        tx, tz = target_point(lane.path_ground, (0.0, 0.0), cfg.lookahead)
+        plan = None
+        if cfg.plan:  # a line inside the road edges, followed along its length (src/control/planner.py)
+            half = 0.5 * self.road_width.get(lane.surface, 3.0)
+            plan = racing_line(lane.path_ground, (0.0, 0.0), max(0.0, half - cfg.plan_margin),
+                               iterations=cfg.plan_iterations)
+            p = point_along(plan, cfg.plan_lookahead) if len(plan) >= 2 else None
+            tx, tz = (float(p[0]), float(p[1])) if p is not None else target_point(
+                lane.path_ground, (0.0, 0.0), cfg.lookahead)
+        else:
+            tx, tz = target_point(lane.path_ground, (0.0, 0.0), cfg.lookahead)
         angle = math.degrees(math.atan2(tx, max(tz, 1e-6)))
         target = lane.to_image((tx, tz))
 
         # pure pursuit from the rear axle (the camera is camera_ahead in front of it)
         z_axle = tz + cfg.camera_ahead
         steer = math.degrees(math.atan(2 * cfg.wheelbase * tx / max(tx * tx + z_axle * z_axle, 1e-6)))
+        if plan is not None and cfg.plan_feedforward:
+            # the planned line bends this much right ahead of the car: steer at least that much (pure
+            # pursuit toward a point on a tight bend asks for too little; sim: ~85 % where 100 % was needed)
+            k = signed_curvature(plan, cfg.plan_ff_start, cfg.plan_ff_end)
+            ff = math.degrees(math.atan(cfg.wheelbase * k))
+            if ff * steer > 0 and abs(ff) > abs(steer):
+                steer = ff
         d_angle = angle - self._prev_angle
         self._prev_angle = angle
         # the wheel angle this car really reaches at full lock, per side (weak side -> steer harder)
@@ -154,7 +173,9 @@ class Controller:
             speed = min(speed, cfg.corner_speed * cfg.max_speed)
         if lane.mode != "dashed":  # less sure where the line is: be careful
             speed = min(speed, cfg.min_speed)
-        return Command(wheel=round(wheel, 1), speed=round(speed, 1), target=target, angle_deg=angle, note=note)
+        plan_px = [lane.to_image(q) for q in plan if q[1] > 0.05] if plan is not None else None
+        return Command(wheel=round(wheel, 1), speed=round(speed, 1), target=target, angle_deg=angle, note=note,
+                       plan=plan_px)
 
     def _keep_turning(self, lane: LaneResult, dt: float) -> Command | None:
         """Inside a committed corner: full lock until the line ahead looks like a straight road again.

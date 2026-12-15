@@ -111,7 +111,7 @@ class ControlConfig:
     # Sharp corners: look along the line ahead; if it turns by >= corner_angle_deg within
     # corner_preview (h), slow down to corner_speed x the limit, and when the corner is within
     # corner_turn_in x the car's turning radius, steer at full lock (turn in early, cutting inside).
-    corners: bool = True
+    corners: bool = False  # superseded by plan + memory (sim pink: 1 lap with it, 10 without)
     corner_angle_deg: float = 40.0
     corner_preview: float = 6.0
     corner_turn_in: float = 1.6  # car 2026-12-15: 1.3 turned ~1 s late; sim course/square/random 6/6 at 30 %
@@ -129,9 +129,32 @@ class ControlConfig:
     # The line alone asks for |wheel - 50| >= sharp_from (%) for sharp_frames frames in a row -> full lock
     # and commit, like a corner. Car 2026-12-15: hairpins held at 82-90 % for 5-6 s (bend out of view).
     # 0 = off.
-    sharp_from: float = 30.0
+    sharp_from: float = 0.0  # off: superseded by plan + memory (was 30)
     sharp_frames: int = 4
     sharp_commit: bool = True
+    # Path memory (src/control/memory.py): keep following the line seen ahead when the view is unclear
+    # (mid-hairpin the camera looks off the board). The car's motion is estimated from the commands:
+    # odo_speed_full = h per second at Speed 100 % (sim: [sim] max_speed; CALIBRATE on the real car),
+    # odo_latency_frames = frames until a command acts, odo_speed_time = speed lag (s).
+    # Corner planning (src/control/planner.py): steer toward a point plan_lookahead h ALONG a smoothed
+    # line that stays within (road width / 2 - plan_margin) h of the middle line (enter wide, cut the
+    # inside, exit wide), instead of a point `lookahead` h away in a straight line.
+    plan: bool = True
+    plan_lookahead: float = 3.0
+    plan_margin: float = 0.6
+    plan_iterations: int = 60
+    plan_feedforward: bool = False  # sim: course 6/6 -> 2/6 with it. Steer at least the planned line's own bend (between start..end h ahead)
+    plan_ff_start: float = 0.5
+    plan_ff_end: float = 2.5
+    memory: bool = True
+    memory_max_dist: float = 10.0  # h driven without a clear view -> forget (a hairpin is ~8 h long)
+    memory_min_ahead: float = 1.0  # h of remembered line ahead needed to use it
+    memory_join: float = 0.8  # h: remembered line continues what is seen if its end is this close
+    memory_extend: float = 3.0  # h: continue the remembered line past its end (with its last curvature)
+    memory_extend_turn: float = 180.0  # deg: at most this much more turning, until the line is seen clearly
+    odo_speed_full: float = 20.0
+    odo_latency_frames: int = 2
+    odo_speed_time: float = 0.3
     # What to do when the line is lost: "reverse" = back up straight (the way the car came) until the
     # line is seen again; "circle" = the slow circle above. Reverse is the only reverse an autonomous
     # run may use.
@@ -195,6 +218,10 @@ class CarConfig:
     # diameter for the left side, e.g. left circle twice as big -> steer_strength_left = 0.5.
     steer_strength_left: float = 0.0
     steer_strength_right: float = 0.0
+    # Real speed at Speed 100 %, in camera heights (h) per second, for the path memory's dead reckoning
+    # (0 = keep [control] odo_speed_full). Measure: time over a known distance at 30 % and 60 %;
+    # 1 h = road width in cm / [vision] road_width_board.
+    speed_full: float = 0.0
     # Steering dead zone of this car: every steering command starts from at least this % (0 = not set).
     steer_min: float = 0.0
     # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
@@ -269,6 +296,8 @@ def use_car_camera(cfg: Config) -> Config:
         cfg.control.steer_strength_left = cfg.car.steer_strength_left
     if cfg.car.steer_strength_right > 0:
         cfg.control.steer_strength_right = cfg.car.steer_strength_right
+    if cfg.car.speed_full > 0:
+        cfg.control.odo_speed_full = cfg.car.speed_full
     if cfg.car.steer_min > 0:
         cfg.control.steer_min = cfg.car.steer_min
     return cfg
@@ -281,4 +310,13 @@ def load_config(path: str | Path | None = None) -> Config:
     if p.exists():
         with open(p, "rb") as fh:
             _apply(cfg, tomllib.load(fh))
+    return cfg
+
+
+def use_sim_motion(cfg: Config) -> Config:
+    """In the simulator the car's real speed and command latency are known: the path memory's dead
+    reckoning uses them (the real car's values come from its calibration file)."""
+    cfg.control.odo_speed_full = cfg.sim.max_speed
+    cfg.control.odo_latency_frames = cfg.sim.latency_frames
+    cfg.control.odo_speed_time = cfg.sim.speed_time
     return cfg

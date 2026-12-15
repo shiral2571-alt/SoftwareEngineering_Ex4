@@ -26,7 +26,7 @@ from collections import Counter
 import cv2
 import numpy as np
 
-from src.config import load_config
+from src.config import load_config, use_sim_motion
 from src.control.manual import KeyReader, ManualDriver, key_name
 from src.core.pipeline import Pipeline
 from src.core.recorder import Recorder, new_run_dir
@@ -82,6 +82,7 @@ def run_once(track_kind: str, style: str, seed: int, cfg, args, show: bool, reco
     track = Track.make(track_kind, style=style, road_width=road)
     sim = Simulator(track, cfg.sim, cfg.vision, seed=seed)
     sim.reset()  # random place on the track, random direction (SRS FR-10a)
+    use_sim_motion(cfg)
     pipe = Pipeline(cfg)
     dt = 1.0 / cfg.sim.fps
     duration = args.duration if args.duration is not None else (1e9 if args.manual else 60.0)

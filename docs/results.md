@@ -321,3 +321,33 @@ Not merged; keeping the car on the board (sharp-turn commit) is the fix for now.
 - Sim at 30 % (course / square / random): baseline 6/6 6/6 6/6; sharp_from 20: 6/6 0/6 6/6; steer_gain 1.3:
   6/6 0/6 6/6; **corner_turn_in 1.6: 6/6 6/6 6/6 -> new default**. Stronger steering breaks the sim square,
   but the sim car steers exactly as the controller assumes; next: measure the real car's full-lock circle.
+
+### Path memory + corner planning (2026-12-15, evening)
+
+Car drive 20261215-202636: just before each hairpin the camera sees the whole U (dashed line and inner
+line); once the car turns in, it looks off the board and sees almost nothing, and the controller (one
+frame at a time) "forgot" the bend. A classmate's car (same pink board, ~15 s per lap at Speed 80)
+remembers the hairpin and executes it. New:
+
+- **Path memory** (`src/control/memory.py`): the middle line seen clearly (DASHED) is kept and moved every
+  frame by the car's own motion, estimated from the commands (bicycle model; `odo_speed_full` h/s at
+  Speed 100 %, latency, speed lag). When the view is unclear (EDGES far from the memory, HOLD, LOST) the
+  memory is followed (mode MEMORY on screen). A bend whose end left the view is continued with its last
+  curvature (up to 180 deg) until the line is seen clearly again; forgotten after 10 h without a clear view.
+- **Corner planning** (`src/control/planner.py`): a smoothed line that stays within (road width/2 - 0.6 h)
+  of the middle line (enter wide, cut the inside), drawn in magenta; the car aims 3 h *along* it (not
+  4 h away in a straight line, which in a narrow U lands on the other leg).
+- The older corner rules (look-ahead full lock, sharp-turn rule) are off by default (still in config).
+
+Simulator, 6 starts, 30 s, car-like config:
+
+| Variant | pink (laps / off-road frames) | course | square | random |
+|---|---|---|---|---|
+| old controller (corner + sharp rules) | 0/6 (1 lap, 1735) | 6/6 | 6/6 | 6/6 |
+| memory only | 0/6 (0 laps, 1881) | 6/6 | 6/6 | 6/6 |
+| **memory + planning (default)** | 0/6 (**10 laps**, **658**) | 6/6 | 6/6 | 6/6 |
+| + curvature feed-forward (off) | 0/6 (5 laps, 1011) | 2/6 | 1/6 | 5/6 |
+
+Asphalt style (mat) course/square/random: 6/6. Speed 50 and 80 on course/random: 6/6 (as before).
+The sim pink track still fails: after ~100 deg of a hairpin the detector sometimes locks onto the
+neighbouring road. **Must calibrate on the car:** `odo_speed_full` (real speed) - the memory moves by it.

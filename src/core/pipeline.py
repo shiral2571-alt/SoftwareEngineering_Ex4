@@ -12,6 +12,7 @@ import numpy as np
 
 from src.config import Config
 from src.control.controller import Command, Controller
+from src.control.memory import PathMemory
 from src.vision.lane_detector import LaneDetector, LaneResult
 from src.vision.overlay import draw_overlay
 
@@ -30,19 +31,23 @@ class Pipeline:
         self.cfg = cfg
         self.detector = LaneDetector(cfg.vision)
         self.controller = Controller(cfg.control)
+        self.memory = PathMemory(cfg.control)
+        self.controller.road_width = {"board": cfg.vision.road_width_board, "mat": cfg.vision.road_width_mat}
 
     def reset(self) -> None:
         self.detector.reset()
         self.controller.reset()
+        self.memory.reset()
 
     def step(self, image: np.ndarray, dt: float, fps: float | None = None, extra: str | None = None,
              show_lines: bool = False, override: Command | None = None) -> StepResult:
         """One loop step. `override` (e.g. manual driving) replaces the controller's command;
         the algorithm still runs, so `suggested` shows what it would have done."""
         t0 = time.perf_counter()
-        lane = self.detector.detect(image)
+        lane = self.memory.update(self.detector.detect(image))
         suggested = self.controller.update(lane, dt)
         cmd = override if override is not None else suggested
+        self.memory.move(cmd.wheel, cmd.speed, dt)  # the command sent now moves the remembered line
         if override is not None and cmd.target is None:
             cmd.target = suggested.target
         overlay = draw_overlay(image, lane, cmd, fps=fps, extra=extra, show_lines=show_lines)
