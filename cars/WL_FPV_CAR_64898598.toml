@@ -7,3 +7,6 @@ steer_strength_left = 0.8
 throttle_min = 0x88
 throttle_full = 0xA8
 steer_min = 10
+# 2026-12-15: 60 cm (one floor tile) in 3.93 s at 30 %, 1.76 s at 60 %; road 12 cm = 3 h -> 1 h = 4 cm,
+# so 3.8 h/s at 30 %, 8.5 h/s at 60 % -> about 14 h/s at 100 % (least squares through 0).
+speed_full = 14.0

@@ -37,6 +37,9 @@ class SimBackend:
         from src.sim.simulator import Simulator
         from src.sim.track import Track
 
+        from src.config import use_sim_motion
+
+        use_sim_motion(cfg)  # the path memory moves with the simulated car's known speed
         road = cfg.vision.road_width_mat if style == "mat" else cfg.vision.road_width_board
         self.track_name = track
         self.sim = Simulator(Track.make(track, style=style, road_width=road), cfg.sim, cfg.vision, seed=seed)

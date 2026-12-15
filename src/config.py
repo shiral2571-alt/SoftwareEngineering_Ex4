@@ -218,6 +218,10 @@ class CarConfig:
     # diameter for the left side, e.g. left circle twice as big -> steer_strength_left = 0.5.
     steer_strength_left: float = 0.0
     steer_strength_right: float = 0.0
+    # Real speed at Speed 100 %, in camera heights (h) per second, for the path memory's dead reckoning
+    # (0 = keep [control] odo_speed_full). Measure: time over a known distance at 30 % and 60 %;
+    # 1 h = road width in cm / [vision] road_width_board.
+    speed_full: float = 0.0
     # Steering dead zone of this car: every steering command starts from at least this % (0 = not set).
     steer_min: float = 0.0
     # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
@@ -292,6 +296,8 @@ def use_car_camera(cfg: Config) -> Config:
         cfg.control.steer_strength_left = cfg.car.steer_strength_left
     if cfg.car.steer_strength_right > 0:
         cfg.control.steer_strength_right = cfg.car.steer_strength_right
+    if cfg.car.speed_full > 0:
+        cfg.control.odo_speed_full = cfg.car.speed_full
     if cfg.car.steer_min > 0:
         cfg.control.steer_min = cfg.car.steer_min
     return cfg
@@ -304,4 +310,13 @@ def load_config(path: str | Path | None = None) -> Config:
     if p.exists():
         with open(p, "rb") as fh:
             _apply(cfg, tomllib.load(fh))
+    return cfg
+
+
+def use_sim_motion(cfg: Config) -> Config:
+    """In the simulator the car's real speed and command latency are known: the path memory's dead
+    reckoning uses them (the real car's values come from its calibration file)."""
+    cfg.control.odo_speed_full = cfg.sim.max_speed
+    cfg.control.odo_latency_frames = cfg.sim.latency_frames
+    cfg.control.odo_speed_time = cfg.sim.speed_time
     return cfg
