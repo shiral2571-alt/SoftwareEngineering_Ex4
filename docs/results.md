@@ -366,3 +366,16 @@ classmate's blueprint (typical 120-250 ms): low-delay options that skip FFmpeg's
 (`max_delay 0`, `reorder_queue_size 0`), UDP vs TCP, and an ffmpeg process that scales to 640 px and pipes
 raw frames (no Python lock contention). `check_car.py --latency-compare` measures them all on the car;
 results to be added here.
+
+**On the car (2026-12-21, evening):** every OpenCV variant measured about the same: old options 528 ms,
+low delay 471, low delay + UDP 478, + TCP 462 ms (12 flashes each; frames arrived at 22-25 fps while the
+camera sends 30-32). The ffmpeg-pipe variants did not report (a file-mode bug was fixed afterwards; the
+RTSP command was not affected, so they need to be measured again).
+
+### Car drive 20261221-202519: the car crawls in turns
+
+Overhead videos: in both drives the car reached a hairpin and turned there for 10-14 s without getting
+through. Camera gyro during full lock: 9.6, 11.1, 7.4 and **4.1 deg/s** (by hand at 30 %: ~55 deg/s, same
+circle). At 18 % (0.6 x limit 30) with full lock the toy car nearly stalls (tyre scrub). Changed: committed
+full lock drives at the limit (`turn_speed` 1.0), the approach at 0.85 x limit, the slowest speed 25 %
+(`min_speed` 50 at max 60). Sim (car-like, 30 %): course / random 6/6, square 4/6 (8 frames off), pink 5 laps.

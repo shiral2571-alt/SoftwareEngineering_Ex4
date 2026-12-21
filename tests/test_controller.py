@@ -150,7 +150,7 @@ def bend_lane(side=1.0, straight=3.0, after=3.0):
 def test_corner_ahead_slows_down_then_turns_in_early_at_full_lock():
     far = Controller(ControlConfig()).update(bend_lane(1.0, straight=3.0), 0.04)
     assert "CORNER AHEAD" in far.note
-    assert far.speed <= 0.6 * 60 + 0.01  # slowing down before the corner
+    assert far.speed <= ControlConfig().corner_speed * 60 + 0.01  # slowing down before the corner
     near = Controller(ControlConfig()).update(bend_lane(1.0, straight=1.5), 0.04)
     assert near.wheel == 100 and "CORNER RIGHT" in near.note  # full lock before the line itself turns
     left = Controller(ControlConfig()).update(bend_lane(-1.0, straight=1.5), 0.04)

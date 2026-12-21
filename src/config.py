@@ -115,7 +115,8 @@ class ControlConfig:
     corner_angle_deg: float = 40.0
     corner_preview: float = 6.0
     corner_turn_in: float = 1.6  # car 2026-12-15: 1.3 turned ~1 s late; sim course/square/random 6/6 at 30 %
-    corner_speed: float = 0.6
+    corner_speed: float = 0.85  # x the limit on the way into a corner (0.6 = 18 % at limit 30: the car crawled)
+    turn_speed: float = 1.0  # x the limit while committed to full lock (the circle does not depend on speed)
     # Commit to a corner once full lock starts: keep full lock until the line ahead runs straight ahead
     # (within corner_exit_deg, nearest point within corner_exit_offset h) for corner_exit_frames frames,
     # after at least corner_hold_min s; give up after corner_hold_max s. Pink-board hairpins took ~7 s

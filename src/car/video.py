@@ -61,10 +61,16 @@ def opencv_options(transport: str = "", low_delay: bool = True) -> str:
 def ffmpeg_command(exe: str, url: str, size: tuple[int, int], transport: str = "udp") -> list[str]:
     """ffmpeg reading the stream with every low-delay option, scaling to `size`, raw BGR to stdout."""
     cmd = [exe, "-hide_banner", "-nostats", "-loglevel", "error"]
-    if transport:
+    live = url.lower().startswith(("rtsp:", "rtp:", "udp:"))
+    if live and transport:
         cmd += ["-rtsp_transport", transport]
-    cmd += ["-fflags", "nobuffer+discardcorrupt", "-flags", "low_delay", "-probesize", "32768",
-            "-analyzeduration", "100000", "-max_delay", "0", "-reorder_queue_size", "0", "-i", url,
+    if live:  # RTSP-only options (ffmpeg refuses them for a file)
+        cmd += ["-max_delay", "0", "-reorder_queue_size", "0"]
+        cmd += ["-fflags", "nobuffer+discardcorrupt", "-flags", "low_delay", "-probesize", "32768",
+                "-analyzeduration", "100000"]
+    else:  # a file (testing): play it at its own speed, like a camera (-re stalls with nobuffer)
+        cmd += ["-re"]
+    cmd += ["-i", url,
             "-an", "-vf", f"scale={size[0]}:{size[1]}", "-pix_fmt", "bgr24", "-f", "rawvideo",
             "-flush_packets", "1", "-"]
     return cmd
@@ -77,7 +83,7 @@ class LatestFrameSource:
         is_file = os.path.exists(url)
         self._proc = None
         self._cap = None
-        self.backend = "opencv" if is_file else backend
+        self.backend = backend  # a file can use ffmpeg too (testing the pipe without the car)
         if not is_file:  # low-latency FFmpeg options; must be set before opening
             os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = opencv_options(transport, low_delay)
         params = [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, int(open_timeout * 1000),
@@ -88,7 +94,7 @@ class LatestFrameSource:
         self._cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         self.size = (int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(self._cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
         self.reported_fps = self._cap.get(cv2.CAP_PROP_FPS) or 0.0
-        self._pace = 1.0 / self.reported_fps if is_file and self.reported_fps > 0 else 0.0
+        self._pace = 1.0 / self.reported_fps if is_file and self.reported_fps > 0 and backend != "ffmpeg" else 0.0
         if self.backend == "ffmpeg":
             exe = find_ffmpeg()
             if exe is None:

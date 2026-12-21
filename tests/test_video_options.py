@@ -15,8 +15,10 @@ def test_opencv_low_delay_options():
 
 def test_ffmpeg_command_scales_and_pipes_raw_frames():
     cmd = ffmpeg_command("ffmpeg", "rtsp://car/live", (640, 360), "udp")
-    assert cmd[cmd.index("-rtsp_transport") + 1] == "udp"
+    assert cmd[cmd.index("-rtsp_transport") + 1] == "udp" and "-reorder_queue_size" in cmd
+    assert "-reorder_queue_size" not in ffmpeg_command("ffmpeg", "data/4.mp4", (640, 360), "udp")  # file: RTSP-only options refused
     assert cmd.index("-fflags") < cmd.index("-i")  # input options come before the input
+    assert "-re" in ffmpeg_command("ffmpeg", "data/4.mp4", (640, 360), "")
     assert "scale=640:360" in cmd and cmd[-1] == "-" and "rawvideo" in cmd and "bgr24" in cmd
 
 
@@ -48,3 +50,22 @@ def test_pipe_reader_assembles_a_frame_from_partial_reads():
         ok, img = src._read_pipe()
         assert ok and np.array_equal(img, frame)
     assert src._read_pipe() == (False, None)  # stream ended
+
+
+def test_ffmpeg_backend_reads_a_video_file_if_ffmpeg_is_installed(tmp_path):
+    import cv2
+    import pytest
+    from src.car.video import find_ffmpeg
+    if find_ffmpeg() is None:
+        pytest.skip("ffmpeg not installed")
+    path = str(tmp_path / "clip.avi")
+    out = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"MJPG"), 25, (320, 240))
+    for k in range(30):
+        out.write(np.full((240, 320, 3), k * 8, np.uint8))
+    out.release()
+    src = LatestFrameSource(path, backend="ffmpeg", scale_width=160)
+    try:
+        f = src.read(timeout=5.0)
+        assert f is not None and f.image.shape == (120, 160, 3)
+    finally:
+        src.close()

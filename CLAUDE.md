@@ -144,6 +144,9 @@ Decisions so far:
   early, cutting the inside (`[control] corners`, `corner_*`). Sim: no harm (1.6 too early), but no clear gain
   either: sim cars already take 90 deg corners; the sim `snake` track (S-bends of 90 deg) still fails 0/6 from
   detection confusion between nearby stretches. To verify on the car (pink track: weak, late turn, EDGES mode).
+- **Turn speed (2026-12-21):** at 18 % with full lock the car crawled (4-11 deg/s) and stalled in hairpins; by hand
+  at 30 % it turned ~55 deg/s on the same circle. Committed full lock now drives at the limit (`turn_speed`),
+  corners approached at 0.85 x limit, slowest 25 %. OpenCV low-delay variants: all ~460-530 ms on the car.
 - **Video delay (2026-12-21):** measured 512 ms median with the old OpenCV options. `[car] video_backend`
   ("opencv" with low-delay options: no RTP reorder wait; or "ffmpeg": a separate ffmpeg process scaled to
   640 px, needs ffmpeg / `pip install imageio-ffmpeg`), `rtsp_transport`, `video_low_delay`. Pick per car with

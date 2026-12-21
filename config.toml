@@ -15,7 +15,7 @@ jump_confirm_frames = 5
 
 [control]
 max_speed = 60.0      # % - top speed on straights
-min_speed = 30.0      # % - speed in the sharpest turns
+min_speed = 50.0      # % - speed in the sharpest turns
 lookahead = 4.0       # target point distance ahead on the middle line, in h
 steer_gain = 1.0      # multiplier on the pure-pursuit steering (1 = pure geometry)
 # Sharp corners: if the line ahead bends by >= corner_angle_deg within corner_preview (h), slow to
@@ -25,7 +25,8 @@ corners = true
 corner_angle_deg = 40.0
 corner_preview = 6.0
 corner_turn_in = 1.6
-corner_speed = 0.6
+corner_speed = 0.85
+turn_speed = 1.0  # x the limit at committed full lock (by hand: 30 % = 55 deg/s; auto at 18 %: 4-11 deg/s, stalls)
 # Sharp turn: the line asks for wheel >= 50+sharp_from (or <= 50-sharp_from) for sharp_frames frames
 # in a row -> FULL LOCK, and keep it (sharp_commit) until the line ahead runs straight again, even if
 # the line is lost mid-turn (pink hairpins: ~7 s of full lock by hand; the line alone gave ~85 %).

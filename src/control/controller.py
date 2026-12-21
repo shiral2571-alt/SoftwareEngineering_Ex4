@@ -202,7 +202,9 @@ class Controller:
         else:
             self._turn[2] = 0
         self._last_side = side
-        speed = max(cfg.corner_speed * cfg.max_speed, cfg.min_speed)
+        # committed full lock: the car must keep moving (car 2026-12-21: at 18 % it crawled, 4-11 deg/s, and
+        # stalled in hairpins; by hand at 30 % it turned ~55 deg/s on the same circle)
+        speed = max(cfg.turn_speed * cfg.max_speed, cfg.min_speed)
         return Command(wheel=STRAIGHT + side * cfg.max_wheel_offset, speed=round(speed, 1),
                        note=f"TURNING {'RIGHT' if side > 0 else 'LEFT'} {self._turn[3]:3.0f} deg {self._turn[1]:3.1f}s")
 
