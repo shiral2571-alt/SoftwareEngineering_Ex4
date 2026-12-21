@@ -358,3 +358,11 @@ Sim after the change (car-like, 30 %): course / square / random 6/6, pink 0/6 (a
   it, and at the turn-in point go to full lock **committed**, which may end only after turning
   `hairpin_min_turn` (half) of the bend seen. Replay of that entry: straight from 130.6 s instead of 24 % left,
   continuous full lock from 131.6 s (2.3 s earlier). Sim (car-like, 30 %): course / square / random / mat 6/6.
+
+### Video delay: ways of reading the stream (2026-12-21)
+
+Old setting (OpenCV's FFmpeg, `nobuffer` + `low_delay` only): median **512 ms** (173-863). Following a
+classmate's blueprint (typical 120-250 ms): low-delay options that skip FFmpeg's RTP reorder wait
+(`max_delay 0`, `reorder_queue_size 0`), UDP vs TCP, and an ffmpeg process that scales to 640 px and pipes
+raw frames (no Python lock contention). `check_car.py --latency-compare` measures them all on the car;
+results to be added here.

@@ -32,7 +32,7 @@ import numpy as np
 from src.car.link import CarLink
 from src.car.video import LatestFrameSource
 from src.car.profile import CAR_FILE, apply_profile, choose_car, describe
-from src.config import load_config
+from src.config import load_config, video_source_args
 from src.control.manual import KeyReader, ManualDriver, key_name
 from src.core.pipeline import Pipeline
 from src.core.recorder import Recorder, new_run_dir
@@ -59,7 +59,7 @@ def main() -> None:
     limit = args.max_speed if args.max_speed is not None else cfg.control.max_speed
 
     try:
-        src = LatestFrameSource(args.video or car.video_url, open_timeout=5, transport=car.rtsp_transport)
+        src = LatestFrameSource(args.video or car.video_url, open_timeout=5, **video_source_args(car))
     except ConnectionError as e:
         print(f"{e}\nRun `python check_car.py` to find the problem.")
         return

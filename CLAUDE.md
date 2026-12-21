@@ -144,6 +144,10 @@ Decisions so far:
   early, cutting the inside (`[control] corners`, `corner_*`). Sim: no harm (1.6 too early), but no clear gain
   either: sim cars already take 90 deg corners; the sim `snake` track (S-bends of 90 deg) still fails 0/6 from
   detection confusion between nearby stretches. To verify on the car (pink track: weak, late turn, EDGES mode).
+- **Video delay (2026-12-21):** measured 512 ms median with the old OpenCV options. `[car] video_backend`
+  ("opencv" with low-delay options: no RTP reorder wait; or "ffmpeg": a separate ffmpeg process scaled to
+  640 px, needs ffmpeg / `pip install imageio-ffmpeg`), `rtsp_transport`, `video_low_delay`. Pick per car with
+  `check_car.py --latency-compare --write` (measures every variant on the car).
 - **Hairpin entry (2026-12-21):** a bend >= 100 deg in the whole visible line = hairpin: no steering to its
   outside before it, committed full lock at the turn-in point, released only after half the bend (gyro).
   Video delay measured 512 ms median (not 80 ms). Manual lap 23 s at 30 %; auto now does most of the lap.

@@ -191,6 +191,12 @@ class CarConfig:
     control_port: int = 23458
     video_url: str = "rtsp://172.16.11.1/live/ch00_1"
     rtsp_transport: str = ""  # "" = FFmpeg default, or "udp" / "tcp" if the stream is unreliable
+    # How the stream is decoded (src/car/video.py): "opencv" (built-in) or "ffmpeg" (separate process,
+    # scaled to video_scale_width; needs ffmpeg or `pip install imageio-ffmpeg`). video_low_delay adds
+    # FFmpeg options that skip the RTP reorder wait. Pick with `check_car.py --latency-compare`.
+    video_backend: str = "opencv"
+    video_scale_width: int = 640
+    video_low_delay: bool = True
     # This car's camera model (from `python calibrate_camera.py`); 0 = use [vision] horizon / focal.
     # Applied only when driving the car (run_car, check_car, run_web --car), so the course videos
     # keep their own camera model.
@@ -287,3 +293,9 @@ def load_config(path: str | Path | None = None) -> Config:
         with open(p, "rb") as fh:
             _apply(cfg, tomllib.load(fh))
     return cfg
+
+
+def video_source_args(car) -> dict:
+    """Keyword arguments for LatestFrameSource from the [car] settings."""
+    return dict(transport=car.rtsp_transport, backend=car.video_backend, scale_width=car.video_scale_width,
+                low_delay=car.video_low_delay)
