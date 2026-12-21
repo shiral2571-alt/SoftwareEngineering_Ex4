@@ -379,3 +379,15 @@ through. Camera gyro during full lock: 9.6, 11.1, 7.4 and **4.1 deg/s** (by hand
 circle). At 18 % (0.6 x limit 30) with full lock the toy car nearly stalls (tyre scrub). Changed: committed
 full lock drives at the limit (`turn_speed` 1.0), the approach at 0.85 x limit, the slowest speed 25 %
 (`min_speed` 50 at max 60). Sim (car-like, 30 %): course / random 6/6, square 4/6 (8 frames off), pink 5 laps.
+
+**Video delay after the ffmpeg fix (2026-12-21, `check_car.py --latency-compare`, 12 flashes each):**
+
+| Way of reading the stream | Median delay |
+|---|---|
+| OpenCV, old options | 499 ms |
+| OpenCV, low delay (UDP / TCP) | 465-473 ms |
+| ffmpeg process, 640 px, UDP | 247 ms |
+| **ffmpeg process, 640 px, TCP** | **225 ms** (saved for our car) |
+
+The separate ffmpeg process halves the delay (the camera reports no frame rate, so `-fps_mode passthrough`
+is required). The car's lights blink during the test; that does not mean the stream is missing.
