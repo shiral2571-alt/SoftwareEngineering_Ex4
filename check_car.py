@@ -328,6 +328,54 @@ def latency_test(src: LatestFrameSource, flips: int = 8, prompt: bool = True) ->
     return delays
 
 
+def ffmpeg_test(url: str, out_dir: Path, seconds: float = 8.0) -> None:
+    """Can the ffmpeg program receive the car's stream? (No flashing, no input.) For each transport: how many
+    frames arrive in `seconds`, and ffmpeg's own messages saved to ffmpeg_<transport>.log in the run folder.
+    The car's lights stay steady blue while a stream is really flowing."""
+    import subprocess
+    import threading
+
+    from src.car.video import ffmpeg_command, find_ffmpeg
+
+    print("\n--- ffmpeg reader test (the car does not move) ---")
+    exe = find_ffmpeg()
+    if exe is None:
+        say(FAIL, "ffmpeg not found: pip install imageio-ffmpeg")
+        return
+    say(OK, f"ffmpeg: {exe}")
+    size = (640, 360)
+    for transport in ("tcp", "udp"):
+        cmd = ffmpeg_command(exe, url, size, transport)
+        cmd[cmd.index("-loglevel") + 1] = "info"
+        log = out_dir / f"ffmpeg_{transport}.log"
+        frames, t0 = [0], time.perf_counter()
+        with open(log, "wb") as err:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, stdin=subprocess.DEVNULL, bufsize=0)
+
+            def count():
+                n = size[0] * size[1] * 3
+                while True:
+                    chunk = proc.stdout.read(n)
+                    if not chunk:
+                        return
+                    frames[0] += len(chunk) / n
+
+            th = threading.Thread(target=count, daemon=True)
+            th.start()
+            th.join(timeout=seconds)
+            proc.kill()
+            th.join(timeout=2)
+        got = int(frames[0])
+        if got > 0:
+            say(OK, f"ffmpeg over {transport.upper()}: {got} frames in {seconds:.0f} s ({got / seconds:.1f} fps)")
+        else:
+            say(FAIL, f"ffmpeg over {transport.upper()}: no frames in {seconds:.0f} s - see {log}")
+            if transport == "udp":
+                print("       UDP video packets come IN to the laptop: Windows Firewall may block them for ffmpeg")
+                print("       (look for an 'allow access' window, allow Private networks), or use TCP.")
+        time.sleep(1.0)
+
+
 LATENCY_VARIANTS = [  # (label, LatestFrameSource keyword arguments)
     ("opencv, old options", dict(backend="opencv", transport="", low_delay=False)),
     ("opencv, low delay", dict(backend="opencv", transport="", low_delay=True)),
@@ -356,6 +404,9 @@ def latency_compare(url: str, car_name: str | None, write: bool, flips: int = 12
             say(WARN, f"{label}: cannot open ({e})")
             continue
         try:
+            if src.read(timeout=6.0) is None:  # no video at all: skip instead of flashing for nothing
+                say(WARN, f"{label:26s} no video arrived in 6 s (try check_car.py --ffmpeg-test)")
+                continue
             time.sleep(1.0)  # let the stream settle
             delays = latency_test(src, flips=flips, prompt=False)
             fps = src.fps
@@ -416,6 +467,8 @@ def main() -> None:
     ap.add_argument("--write", action="store_true", help="with --throttle-test / --steer-deadzone: save in this car's file")
     ap.add_argument("--car", help="car name (its WiFi name); default: the WiFi the laptop is connected to")
     ap.add_argument("--latency", action="store_true")
+    ap.add_argument("--ffmpeg-test", action="store_true",
+                    help="can the ffmpeg reader receive the stream? (TCP and UDP, logs saved in the run folder)")
     ap.add_argument("--latency-compare", action="store_true",
                     help="measure the video delay with every way of reading the stream (use --write to save the best)")
     args = ap.parse_args()
@@ -447,6 +500,11 @@ def main() -> None:
             steer_deadzone_test(cfg, car_name, args.write)
         if src and args.latency:
             latency_test(src)
+        if src and args.ffmpeg_test:
+            src.close()  # one stream at a time
+            src = None
+            time.sleep(1.0)
+            ffmpeg_test(args.video or cfg.video_url, out_dir)
         if src and args.latency_compare:
             src.close()  # one stream at a time
             src = None

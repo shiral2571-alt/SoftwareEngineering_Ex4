@@ -103,6 +103,8 @@ class LatestFrameSource:
                                       "or use [car] video_backend = \"opencv\"")
             self._cap.release()  # OpenCV only told us the stream's size
             self._cap = None
+            if not is_file:
+                time.sleep(1.0)  # let the camera close OpenCV's session first (some allow one client)
             w0, h0 = self.size
             w = min(scale_width, w0) if scale_width > 0 else w0
             h = int(round(h0 * w / w0 / 2)) * 2
@@ -190,7 +192,10 @@ class LatestFrameSource:
             self._proc.kill()  # unblocks the reader thread
         self._thread.join(timeout=2)
         if self._proc is not None:
-            self._proc.wait(timeout=2)
+            try:
+                self._proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
         if self._cap is not None:
             self._cap.release()
 
