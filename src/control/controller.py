@@ -49,7 +49,7 @@ class Controller:
         self._prev_angle = 0.0
         self._lost_time = 0.0
         self._last_side = 1.0  # +1 = the line was last seen to the right
-        self._turn = None  # committed corner: [side, seconds in it, frames the exit looked clear]
+        self._turn = None  # committed corner: [side, seconds in it, frames the exit looked clear, deg turned]
         self._sharp = 0  # frames in a row the line asked for a sharp turn (+ right, - left)
 
     def reset(self) -> None:
@@ -88,10 +88,12 @@ class Controller:
         self.cfg.min_speed = base_min * k
         self.cfg.speed_per_wheel = base_slope * k
 
-    def update(self, lane: LaneResult, dt: float) -> Command:
+    def update(self, lane: LaneResult, dt: float, turned: float | None = None) -> Command:
+        """`turned`: degrees the car turned since the last frame (+ = right), from the camera gyro;
+        None = unknown (then a committed corner ends only by the line or by corner_hold_max)."""
         cfg = self.cfg
         if self._turn is not None:
-            cmd = self._keep_turning(lane, dt)
+            cmd = self._keep_turning(lane, dt, turned)
             if cmd is not None:
                 return cmd
         if not lane.found:
@@ -137,14 +139,14 @@ class Controller:
             offset = side_now * cfg.max_wheel_offset
             note = f"SHARP {'RIGHT' if side_now > 0 else 'LEFT'}"
             if cfg.sharp_commit:
-                self._turn = [float(side_now), 0.0, 0]
+                self._turn = [float(side_now), 0.0, 0, 0.0]
         if corner is not None:
             dist, side, turn = corner
             if dist <= cfg.corner_turn_in * self._turn_radius(side):  # turn in now, at full lock
                 offset = side * cfg.max_wheel_offset
                 note = f"CORNER {'RIGHT' if side > 0 else 'LEFT'} {turn:.0f} deg"
                 if cfg.corner_commit:  # and keep turning until the line ahead is straight again
-                    self._turn = [side, 0.0, 0]
+                    self._turn = [side, 0.0, 0, 0.0]
             else:
                 note = f"CORNER AHEAD {dist:.1f} h"
         wheel = STRAIGHT + offset
@@ -156,16 +158,22 @@ class Controller:
             speed = min(speed, cfg.min_speed)
         return Command(wheel=round(wheel, 1), speed=round(speed, 1), target=target, angle_deg=angle, note=note)
 
-    def _keep_turning(self, lane: LaneResult, dt: float) -> Command | None:
+    def _keep_turning(self, lane: LaneResult, dt: float, turned: float | None = None) -> Command | None:
         """Inside a committed corner: full lock until the line ahead looks like a straight road again.
 
         Car tests on the pink board: a hairpin needs ~7 s of full lock (manual drive), but the line
         ahead is hard to see in the middle of the turn (other roads, board edge, nothing), so following
-        it frame by frame let go of the turn after 1-3 s. Returns None when the corner is over."""
+        it frame by frame let go of the turn after 1-3 s. Returns None when the corner is over.
+
+        It ends when the line ahead is straight again, or when the car has turned corner_max_turn
+        degrees (camera gyro), or as a last resort after corner_hold_max seconds. (A 10 s limit cut
+        three hairpins short: at 18 % a hairpin takes ~14 s, car tests 2026-12-15.)"""
         cfg = self.cfg
         side = self._turn[0]
         self._turn[1] += dt
-        if self._turn[1] > cfg.corner_hold_max:
+        if turned is not None:
+            self._turn[3] += side * turned  # degrees turned toward the corner
+        if self._turn[1] > cfg.corner_hold_max or self._turn[3] >= cfg.corner_max_turn:
             self._turn = None
             return None
         if lane.found and self._turn[1] >= cfg.corner_hold_min and self._exit_clear(lane, side):
@@ -178,7 +186,7 @@ class Controller:
         self._last_side = side
         speed = max(cfg.corner_speed * cfg.max_speed, cfg.min_speed)
         return Command(wheel=STRAIGHT + side * cfg.max_wheel_offset, speed=round(speed, 1),
-                       note=f"TURNING {'RIGHT' if side > 0 else 'LEFT'} {self._turn[1]:3.1f}s")
+                       note=f"TURNING {'RIGHT' if side > 0 else 'LEFT'} {self._turn[3]:3.0f} deg {self._turn[1]:3.1f}s")
 
     def _exit_clear(self, lane: LaneResult, side: float) -> bool:
         """The line ahead runs roughly straight ahead, close to the car, with no further bend to the

@@ -321,3 +321,24 @@ Not merged; keeping the car on the board (sharp-turn commit) is the fix for now.
 - Sim at 30 % (course / square / random): baseline 6/6 6/6 6/6; sharp_from 20: 6/6 0/6 6/6; steer_gain 1.3:
   6/6 0/6 6/6; **corner_turn_in 1.6: 6/6 6/6 6/6 -> new default**. Stronger steering breaks the sim square,
   but the sim car steers exactly as the controller assumes; next: measure the real car's full-lock circle.
+
+### Root causes of the pink-board failures (analysis, 2026-12-15) and the angle release (2026-12-21)
+
+Measured from the recordings, not guessed (exact replay of the drives + a camera gyro, see below):
+- **The car's circle does not depend on speed:** at full lock it turns ~18 deg/s at Speed 30 % (manual) and
+  ~11 deg/s at 18 % (auto): the same circle, only slower. Manual hairpins: 7-8 s of full lock at 30 %.
+- **main (sharp-turn commit):** three hairpins failed with full lock released at exactly 10.0 s
+  (`corner_hold_max`), after only ~2/3 of the turn: at 18 % a hairpin takes ~14 s. Fixed: a committed turn
+  now ends when the line ahead is straight again or after `corner_max_turn` = 200 deg turned (camera gyro);
+  `corner_hold_max` is only a 30 s last resort.
+- **Path memory branch (PR #17, not merged):** the "continue the bend" extension took a hook at the far end of
+  the seen line and curled it into a loop: full LEFT lock inside a right corner (drive 20261215-220047, 60.5 s).
+  It also drove at the minimum 15 % whenever the view was not DASHED (60 % of the time).
+- Open: on the right-side hairpin the car also left the board *before* 10 s, so the turn may start from the
+  wrong place; needs a manual lap filmed from above to compare.
+
+**Camera gyro** (`src/vision/gyro.py`): phase correlation of the upper image band (far background) between
+frames -> degrees turned. Simulator (background now a 360 deg panorama that slides with the heading): within
+1-2 % of the true heading. On the real car it reads ~75 % of the true angle (manual hairpins ~140 deg), likely
+the focal calibration; the 200 deg limit is a safety, the line decides normally.
+Sim after the change (car-like, 30 %): course / square / random 6/6, pink 0/6 (as before).

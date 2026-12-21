@@ -144,6 +144,10 @@ Decisions so far:
   early, cutting the inside (`[control] corners`, `corner_*`). Sim: no harm (1.6 too early), but no clear gain
   either: sim cars already take 90 deg corners; the sim `snake` track (S-bends of 90 deg) still fails 0/6 from
   detection confusion between nearby stretches. To verify on the car (pink track: weak, late turn, EDGES mode).
+- **Turn release by angle (2026-12-21):** a committed turn ends when the line ahead is straight again or after
+  `corner_max_turn` 200 deg measured by the camera gyro (`src/vision/gyro.py`, background shift); the old 10 s
+  limit cut three hairpins short (at 18 % a hairpin takes ~14 s). Full-lock circle is the same at 18 % and 30 %.
+  Path memory (PR #17) not merged: its bend continuation curled into loops on the car.
 - **Sharp turn rule (2026-12-15):** the line asks for |wheel-50| >= 30 % for 4 frames -> full lock and commit
   (keep it even if the line is lost) until the line ahead is straight again (max 10 s). Car: hairpins sat at
   82-90 % for 5-6 s (bend out of view); by hand they were 7-8 s of full lock. Sim course/square/random 6/6.

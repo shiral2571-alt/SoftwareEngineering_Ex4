@@ -122,7 +122,8 @@ class ControlConfig:
     # of full lock by hand at 30 %; following the line frame by frame let go after 1-3 s.
     corner_commit: bool = False  # sim square 6/6 -> 3/6 with it (turned too far); sharp_commit instead
     corner_hold_min: float = 0.1
-    corner_hold_max: float = 10.0
+    corner_hold_max: float = 30.0  # s, last resort only (10 s cut hairpins short: ~14 s at 18 %)
+    corner_max_turn: float = 200.0  # deg the car turned (camera gyro) -> the corner is over
     corner_exit_deg: float = 35.0
     corner_exit_offset: float = 2.0
     corner_exit_frames: int = 2
