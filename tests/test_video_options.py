@@ -20,6 +20,7 @@ def test_ffmpeg_command_scales_and_pipes_raw_frames():
     assert cmd.index("-fflags") < cmd.index("-i")  # input options come before the input
     assert "-re" in ffmpeg_command("ffmpeg", "data/4.mp4", (640, 360), "")
     assert "scale=640:360" in cmd and cmd[-1] == "-" and "rawvideo" in cmd and "bgr24" in cmd
+    assert cmd[cmd.index("-fps_mode") + 1] == "passthrough"  # car camera reports no frame rate: never duplicate
 
 
 class ChunkyPipe:

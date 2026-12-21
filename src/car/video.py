@@ -71,7 +71,10 @@ def ffmpeg_command(exe: str, url: str, size: tuple[int, int], transport: str = "
     else:  # a file (testing): play it at its own speed, like a camera (-re stalls with nobuffer)
         cmd += ["-re"]
     cmd += ["-i", url,
-            "-an", "-vf", f"scale={size[0]}:{size[1]}", "-pix_fmt", "bgr24", "-f", "rawvideo",
+            # passthrough: one output frame per camera frame. The car's camera does not report its frame
+            # rate (ffmpeg sees "90k tbr") and without this ffmpeg duplicated every frame thousands of times
+            # (~3000 frames/s on the car: the pipe filled with stale copies).
+            "-an", "-fps_mode", "passthrough", "-vf", f"scale={size[0]}:{size[1]}", "-pix_fmt", "bgr24", "-f", "rawvideo",
             "-flush_packets", "1", "-"]
     return cmd
 
