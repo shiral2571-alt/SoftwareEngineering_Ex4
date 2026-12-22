@@ -107,6 +107,33 @@ This file is the shared memory between both machines – keep it current, keep i
   and the requirement-to-test map are in `docs/testing_strategy.md`; keep it updated with new tests.
 - Tests must not need the car, the sample videos or the internet (use `tests/synthetic.py`, fake UDP car).
 
+## Working at the track (rule, 2026-12-22)
+When a teammate is at the track with the car, track time is the scarce resource: **do not run simulator
+benchmarks** (minutes each, and they slow the laptop that drives the car). Do quick, targeted fixes checked by
+replaying the recording (seconds) + `python -m pytest`, let the car test them, and leave sim benchmarks for
+after the session. Say clearly what was not simulated.
+
+## NEXT (handoff for whoever continues - read first)
+Active branch: `fix/video-latency` (PR #19, on top of PR #18 `fix/turn-by-angle`; PR #17 = not recommended).
+Car drives 2026-12-22 (limit 30 %, ffmpeg video 225 ms): 90 deg corners and S-bends mostly OK; **the pink-board
+hairpins fail**. Diagnosis from recordings `20261222-210038_car`, `20261222-215650_car` + overhead videos:
+1. The camera sees the hairpin 2-3 s ahead (line bends 60-90 deg at 7-9 h), but corner detection flickers
+   (one frame yes, next no: the bend is beyond corner_preview 6 h, then the line start already points into it),
+   so nothing plans the turn; the car arrives in the middle of the road.
+2. Turn-in is late: ~1 s at wheel 70-80 % inside the bend before full lock.
+3. Full lock is released after ~100 deg on the gyro (~130 deg real; gyro reads ~75 %) because the line ahead
+   "looks straight" (often the EDGES fallback) -> wheel 65 % -> the car runs out wide and misses the dashes.
+4. The car's full-lock circle (~10 cm radius) is about the hairpin's centre-line radius: no margin unless it
+   enters from the OUTSIDE at the right point (user, by hand: needs a planned, wide entry).
+Tried and reverted (sim): exit only when the line is within 15 deg (course/square 0/6); bends measured from the
+car's heading (steered the wrong way); wide aim from the current corner detector (rarely active).
+**Plan = latched hairpin manoeuvre** (matches the friend's blueprint, docs/blueprint_notes.md):
+detect a big bend early (look up to ~10 h, vote over several frames so it does not flicker) -> latch
+{side, distance} and count the distance down with speed x time -> APPROACH on the outside (~0.3 road width,
+only if the outer border is visible) -> turn-in at full lock at the bend start -> HOLD full lock (also when the
+line is lost) until the gyro (scaled /0.75) says ~180 deg or >= 2 real dashes confirm a straight exit -> follow.
+Test it by replaying the two drives above, then on the car. Also measure L/R full-lock circle on the mat.
+
 ## Status & decisions
 - [x] Stage 0 – repo skeleton, `.gitignore`, `requirements.txt`, smoke test.
 - [x] Stage 1 – README (problem & scope), `docs/SRS.md`, `docs/simulator_review.md`.
