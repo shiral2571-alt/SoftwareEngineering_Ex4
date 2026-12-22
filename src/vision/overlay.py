@@ -100,3 +100,11 @@ def draw_overlay(
     cv2.rectangle(img, (sx, sy + sh - fill), (sx + sw, sy + sh), GREEN, -1)
     cv2.rectangle(img, (sx, sy), (sx + sw, sy + sh), WHITE, max(1, t - 1))
     return img
+
+
+def open_window(name: str, shape, width: int = 1280) -> None:
+    """A resizable window at least `width` px wide (the car video now arrives at 640 px: a quarter screen)."""
+    h, w = shape[:2]
+    cv2.namedWindow(name, cv2.WINDOW_NORMAL)
+    scale = max(1.0, width / w)
+    cv2.resizeWindow(name, int(w * scale), int(h * scale))

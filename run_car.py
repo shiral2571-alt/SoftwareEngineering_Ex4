@@ -35,6 +35,7 @@ from src.car.profile import CAR_FILE, apply_profile, choose_car, describe
 from src.config import load_config, video_source_args
 from src.control.manual import KeyReader, ManualDriver, key_name
 from src.core.pipeline import Pipeline
+from src.vision.overlay import open_window
 from src.core.recorder import Recorder, new_run_dir
 
 WINDOW = "Car - The Amazing Race (Space = start/stop, Q = quit)"
@@ -109,6 +110,8 @@ def main() -> None:
                 if rec:
                     rec.write(f.index, f.time - start_t, f.image, res.overlay, sent_wheel, sent_speed)
 
+                if start_t == f.time:  # first frame: a big, resizable window (the ffmpeg video is only 640 px)
+                    open_window(WINDOW, res.overlay.shape)
                 cv2.imshow(WINDOW, res.overlay)
                 key = cv2.waitKeyEx(1)
                 keys.feed(key)

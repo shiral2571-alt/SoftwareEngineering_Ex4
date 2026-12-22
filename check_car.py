@@ -38,6 +38,7 @@ from src.car.video import LatestFrameSource
 from src.car.profile import CAR_FILE, apply_profile, choose_car, describe
 from src.config import load_config, video_source_args
 from src.core.pipeline import Pipeline
+from src.vision.overlay import open_window
 from src.core.recorder import new_run_dir
 
 OK, WARN, FAIL = "[ OK ]", "[WARN]", "[FAIL]"
@@ -437,12 +438,16 @@ def latency_compare(url: str, car_name: str | None, write: bool, flips: int = 12
 def live_view(src: LatestFrameSource, full_cfg, out_dir: Path) -> None:
     print("\n--- Live view (the car does NOT move). Q to quit, P to save a picture ---")
     pipe = Pipeline(full_cfg)
+    first = True
     while True:
-        f = src.read(timeout=1.0)
+        f = src.read(timeout=8.0 if first else 1.0)
         if f is None:
             print("       Video stopped.")
             break
         res = pipe.step(f.image, 1 / 25, fps=src.fps, extra="CHECK - car does not move", show_lines=True)
+        if first:
+            open_window("check_car - live view (Q to quit)", res.overlay.shape)
+            first = False
         cv2.imshow("check_car - live view (Q to quit)", res.overlay)
         key = cv2.waitKey(1) & 0xFF
         if key in (ord("q"), 27):

@@ -391,3 +391,17 @@ full lock drives at the limit (`turn_speed` 1.0), the approach at 0.85 x limit, 
 
 The separate ffmpeg process halves the delay (the camera reports no frame rate, so `-fps_mode passthrough`
 is required). The car's lights blink during the test; that does not mean the stream is missing.
+
+### Car drive 2026-12-22 (ffmpeg video, limit 30 %): geometric corner turn-in
+
+The first 90 deg right corner and the bottom-left hairpin were driven well (overhead video). The car left the
+board at the 90 deg LEFT bend right after that hairpin: it was still coming back to the line (the line ran
+1.5 h to its right) and the old rule (full lock once the bend is within 1.6 x the turning radius = 5.4 h for
+the weak left side) turned in ~20 cm early and cut inside, off the board.
+
+New rule (`[control] corner_lead`): turn in when a full-lock circle started now would end on the line
+*after* the bend (within `corner_lead` h, the distance driven during the video + loop delay). It uses where
+the line really is, so it waits while the car is off to one side. Replay of that drive: the car keeps steering
+toward the line (~70 % right) instead of full left; earlier corners unchanged. Sim (car-like, 30 %, 6 starts):
+course 6/6 -> 6/6, random 6/6 -> 6/6, square 4/6 -> 5/6, pink 0/6 both (fewer frames off the road).
+`corner_lead = -1` restores the old rule. To verify on the car.

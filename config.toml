@@ -24,6 +24,7 @@ steer_gain = 1.0      # multiplier on the pure-pursuit steering (1 = pure geomet
 corners = true
 corner_angle_deg = 40.0
 corner_preview = 6.0
+corner_lead = 1.0  # turn in when a full-lock turn would end on the road after the bend (h early); -1 = old rule
 corner_turn_in = 1.6
 corner_speed = 0.85
 turn_speed = 1.0  # x the limit at committed full lock (by hand: 30 % = 55 deg/s; auto at 18 %: 4-11 deg/s, stalls)

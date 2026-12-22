@@ -151,10 +151,31 @@ def test_corner_ahead_slows_down_then_turns_in_early_at_full_lock():
     far = Controller(ControlConfig()).update(bend_lane(1.0, straight=3.0), 0.04)
     assert "CORNER AHEAD" in far.note
     assert far.speed <= ControlConfig().corner_speed * 60 + 0.01  # slowing down before the corner
-    near = Controller(ControlConfig()).update(bend_lane(1.0, straight=1.5), 0.04)
+    near = Controller(ControlConfig()).update(bend_lane(1.0, straight=1.0), 0.04)
     assert near.wheel == 100 and "CORNER RIGHT" in near.note  # full lock before the line itself turns
-    left = Controller(ControlConfig()).update(bend_lane(-1.0, straight=1.5), 0.04)
+    left = Controller(ControlConfig()).update(bend_lane(-1.0, straight=1.0), 0.04)
     assert left.wheel == 0
+
+
+def test_turn_in_waits_until_a_full_lock_turn_would_end_on_the_road_after_the_bend():
+    # bend 3 h ahead: a full-lock turn now would end 1.4 h before the road after the bend -> wait
+    cmd = Controller(ControlConfig()).update(bend_lane(1.0, straight=1.5), 0.04)
+    assert "CORNER AHEAD" in cmd.note and cmd.wheel < 100
+    # the old rule (turn in at 1.6 x the turning radius from the bend) turned in already here
+    old = Controller(ControlConfig(corner_lead=-1.0)).update(bend_lane(1.0, straight=1.5), 0.04)
+    assert old.wheel == 100
+
+
+def test_no_full_lock_toward_a_bend_while_the_line_is_off_to_the_other_side():
+    # car 2026-12-22 (this line, seen 16.1 s into the drive): it ran off to the right, then bent left;
+    # full lock left drove the car off the board on the inside of the bend
+    lane = bend_lane(-1.0)
+    lane.path_ground = [(0.4, 2.0), (1.0, 3.3), (1.2, 3.8), (1.3, 4.2), (1.5, 4.6), (1.5, 4.8), (1.5, 5.0),
+                        (1.5, 5.2), (1.3, 5.5)]
+    cmd = Controller(ControlConfig(steer_strength_left=0.8)).update(lane, 0.04)  # as our car
+    assert cmd.wheel > 50  # back toward the line first
+    old = Controller(ControlConfig(steer_strength_left=0.8, corner_lead=-1.0)).update(lane, 0.04)
+    assert old.wheel == 0
 
 
 def test_weak_side_turns_in_earlier():
@@ -163,14 +184,14 @@ def test_weak_side_turns_in_earlier():
 
 
 def test_corners_can_be_switched_off():
-    cmd = Controller(ControlConfig(corners=False)).update(bend_lane(1.0, straight=1.5), 0.04)
+    cmd = Controller(ControlConfig(corners=False)).update(bend_lane(1.0, straight=1.0), 0.04)
     assert "CORNER" not in cmd.note and cmd.wheel < 100
 
 
 def test_committed_corner_keeps_full_lock_when_the_line_is_unclear():
     """Pink-board hairpins: mid-turn the line is lost or wrong, but the car must keep turning."""
     c = Controller(ControlConfig(corner_commit=True))
-    assert c.update(bend_lane(1.0, straight=1.5), 0.04).wheel == 100
+    assert c.update(bend_lane(1.0, straight=1.0), 0.04).wheel == 100
     for lane in (lost_lane(), lane_to(-2.0), lane_to(3.0, z=2.0), lost_lane()):
         cmd = c.update(lane, 0.04)
         assert cmd.wheel == 100 and "TURNING RIGHT" in cmd.note and cmd.speed > 0
@@ -178,7 +199,7 @@ def test_committed_corner_keeps_full_lock_when_the_line_is_unclear():
 
 def test_committed_corner_ends_when_the_line_runs_straight_ahead_again():
     c = Controller(ControlConfig(corner_commit=True, corner_hold_min=0.1, corner_exit_frames=3))
-    c.update(bend_lane(-1.0, straight=1.5), 0.04)
+    c.update(bend_lane(-1.0, straight=1.0), 0.04)
     notes = [c.update(lane_to(0.1), 0.1).note for _ in range(6)]
     assert "TURNING LEFT" in notes[0] and "TURNING" not in notes[-1]
     assert c.update(lane_to(0.0), 0.04).wheel == pytest.approx(STRAIGHT, abs=3)
@@ -186,14 +207,14 @@ def test_committed_corner_ends_when_the_line_runs_straight_ahead_again():
 
 def test_committed_corner_gives_up_after_hold_max():
     c = Controller(ControlConfig(corner_commit=True, corner_hold_max=1.0))
-    c.update(bend_lane(1.0, straight=1.5), 0.04)
+    c.update(bend_lane(1.0, straight=1.0), 0.04)
     notes = [c.update(lost_lane(), 0.1).note for _ in range(15)]
     assert "TURNING" in notes[0] and not any("TURNING" in n for n in notes[-4:])
 
 
 def test_corner_commit_can_be_switched_off():
     c = Controller(ControlConfig(corner_commit=False))
-    c.update(bend_lane(1.0, straight=1.5), 0.04)
+    c.update(bend_lane(1.0, straight=1.0), 0.04)
     assert "TURNING" not in c.update(lane_to(0.0), 0.04).note
 
 

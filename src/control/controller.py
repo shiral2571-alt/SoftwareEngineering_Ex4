@@ -159,7 +159,8 @@ class Controller:
                 corner = None
         if corner is not None and hp is None:
             dist, side, turn = corner
-            if dist <= cfg.corner_turn_in * self._turn_radius(side):  # turn in now, at full lock
+            if (self._corner_turn_now(lane.path_ground, side) if cfg.corner_lead >= 0
+                    else dist <= cfg.corner_turn_in * self._turn_radius(side)):  # turn in now, at full lock
                 offset = side * cfg.max_wheel_offset
                 note = f"CORNER {'RIGHT' if side > 0 else 'LEFT'} {turn:.0f} deg"
                 if cfg.corner_commit:  # and keep turning until the line ahead is straight again
@@ -225,6 +226,38 @@ class Controller:
         corner = self._corner_ahead(lane.path_ground)
         return not (corner is not None and corner[1] == side
                     and corner[0] <= cfg.corner_turn_in * self._turn_radius(side))
+
+    def _corner_turn_now(self, path, side: float) -> bool:
+        """Turn in now? Yes when a full-lock turn started now would end on the line after the bend.
+
+        The car at full lock drives a circle; once it has turned to the heading of the line after the bend
+        it is at a point T. If the line after the bend is still further ahead than T (by more than
+        corner_lead, the distance the car travels before the command takes effect), turning now would cut
+        inside it: wait. Uses where the line really is, not only how far the bend is (car 2026-12-22: full
+        lock 5 h before a left bend while the line was 1.5 h to the right -> off the board on the inside)."""
+        cfg = self.cfg
+        pts = np.asarray(path, float)
+        if len(pts) < 3:
+            return False
+        seg = np.diff(pts, axis=0)
+        keep = np.hypot(seg[:, 0], seg[:, 1]) > 1e-6
+        seg, ends = seg[keep], pts[1:][keep]
+        if len(seg) < 2:
+            return False
+        heading = np.radians(np.degrees(np.unwrap(np.arctan2(seg[:, 0], seg[:, 1]))))
+        k = int(np.argmax(heading * side))  # the line after the bend: its most-turned piece
+        phi = float(heading[k])  # its heading relative to the car (+ right)
+        if phi * side <= 0:
+            return False
+        r = self._turn_radius(side)
+        a = abs(phi)
+        # camera position after turning by phi at full lock (circle around the rear axle's centre)
+        tx = side * r * (1 - math.cos(a)) + cfg.camera_ahead * math.sin(phi)
+        tz = -cfg.camera_ahead + r * math.sin(a) + cfg.camera_ahead * math.cos(phi)
+        ux, uz = seg[k] / np.hypot(*seg[k])
+        nx, nz = -side * uz, side * ux  # normal of the line after the bend, pointing away from the turn's inside
+        px, pz = ends[k]
+        return (px - tx) * nx + (pz - tz) * nz <= cfg.corner_lead
 
     def _turn_radius(self, side: float) -> float:
         """The car's tightest turn (h) to that side, from wheelbase and the wheel angle it really reaches."""
