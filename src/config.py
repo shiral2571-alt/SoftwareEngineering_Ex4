@@ -140,6 +140,7 @@ class ControlConfig:
     # 0 = off.
     sharp_from: float = 30.0
     sharp_frames: int = 4
+    sharp_heading_deg: float = 55.0  # the first 2 h of the line point >= this to one side: in the bend -> full lock; 0 = off (sim: 45 hurt square corners)
     sharp_commit: bool = True
     # What to do when the line is lost: "reverse" = back up straight (the way the car came) until the
     # line is seen again; "circle" = the slow circle above. Reverse is the only reverse an autonomous

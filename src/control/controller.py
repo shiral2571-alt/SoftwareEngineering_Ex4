@@ -133,6 +133,14 @@ class Controller:
         # -> full lock, and commit to it. By hand such turns were full lock; the line alone gave ~85 %.
         sharp = abs(offset) >= cfg.sharp_from > 0
         side_now = 1 if offset > 0 else -1
+        # The line right in front of the car already points far to one side: the car is inside the bend
+        # -> full lock while that lasts (not committed: on 90 deg corners committing turned too far, sim).
+        # (Car 2026-12-22: at a hairpin the line near the car pointed 45-65 deg right for 1 s while the
+        # wheel stayed at 62-80 % -> full lock came late and the car ran wide over the dashed line.)
+        near = self._near_heading(lane.path_ground) if cfg.sharp_heading_deg > 0 else None
+        if near is not None and abs(near) >= cfg.sharp_heading_deg and corner is None:
+            offset = math.copysign(cfg.max_wheel_offset, near)
+            note = f"IN BEND {'RIGHT' if near > 0 else 'LEFT'} {abs(near):.0f} deg"
         self._sharp = (self._sharp + side_now if sharp and self._sharp * side_now >= 0 else
                        (side_now if sharp else 0))
         if abs(self._sharp) >= cfg.sharp_frames and corner is None:
@@ -226,6 +234,19 @@ class Controller:
         corner = self._corner_ahead(lane.path_ground)
         return not (corner is not None and corner[1] == side
                     and corner[0] <= cfg.corner_turn_in * self._turn_radius(side))
+
+    @staticmethod
+    def _near_heading(path, length: float = 2.0) -> float | None:
+        """Direction (deg, + = right of the car's heading) of the first `length` h of the line."""
+        pts = np.asarray(path, float)
+        if len(pts) < 2:
+            return None
+        s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+        if s[-1] < 0.8:
+            return None
+        end = pts[int(np.searchsorted(s, min(length, s[-1])))]
+        dx, dz = end - pts[0]
+        return math.degrees(math.atan2(dx, dz))
 
     def _corner_turn_now(self, path, side: float) -> bool:
         """Turn in now? Yes when a full-lock turn started now would end on the line after the bend.

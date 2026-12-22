@@ -34,6 +34,7 @@ turn_speed = 1.0  # x the limit at committed full lock (by hand: 30 % = 55 deg/s
 # sharp_from = 0 turns it off. corner_commit = the same from the look-ahead (sim: turned too far).
 sharp_from = 30.0
 sharp_frames = 4
+sharp_heading_deg = 55.0  # or the line just ahead points >= this to one side (car is in the bend); 0 = off
 sharp_commit = true
 corner_commit = false
 corner_max_turn = 200.0  # deg the car turned (measured from the camera) -> the corner is over

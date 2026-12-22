@@ -405,3 +405,12 @@ the line really is, so it waits while the car is off to one side. Replay of that
 toward the line (~70 % right) instead of full left; earlier corners unchanged. Sim (car-like, 30 %, 6 starts):
 course 6/6 -> 6/6, random 6/6 -> 6/6, square 4/6 -> 5/6, pink 0/6 both (fewer frames off the road).
 `corner_lead = -1` restores the old rule. To verify on the car.
+
+Same drive, the bottom-left right-hand hairpin (the user, from the overhead video: late and not wide, it
+missed the dashed line). The camera never saw more than ~60-70 deg of that U, so the hairpin rule (>= 100 deg
+visible) never fired; for ~1.2 s the line just in front of the car pointed 45-65 deg right while the wheel
+stayed at 62-80 %, and full lock came only at 9.2 s. New: if the first 2 h of the line point >=
+`sharp_heading_deg` (55) to one side, the car is inside the bend -> full lock while that lasts (not committed).
+Replay: full lock from ~8.6 s (0.6 s earlier). Sim (car-like, 30 %): 45 deg hurt square (2/6); 55 deg: course
+6/6, random 6/6, square 6/6 (was 5/6), pink 0/6 but 1.5 laps/min (was 0.5). "Wide" entry (swing out before a
+hairpin) is not done: the hairpin is not recognised early because only part of the U is visible.

@@ -104,8 +104,8 @@ def test_steer_min_jumps_over_the_dead_zone():
     assert abs(jump.wheel - 50) == pytest.approx(25 + small * 25 / 50, abs=0.2)  # starts from 25 %
     assert Controller(ControlConfig(steer_min=25)).update(lane_to(0.0), 0.04).wheel == 50  # straight stays straight
     for x in (1.0, 2.0, 3.0):  # stronger errors: more steering, never beyond full lock
-        hard = Controller(ControlConfig(steer_min=25)).update(lane_to(x, z=3.0), 0.04)
-        soft = Controller(ControlConfig()).update(lane_to(x, z=3.0), 0.04)
+        hard = Controller(ControlConfig(steer_min=25, sharp_heading_deg=0)).update(lane_to(x, z=3.0), 0.04)
+        soft = Controller(ControlConfig(sharp_heading_deg=0)).update(lane_to(x, z=3.0), 0.04)
         assert soft.wheel < hard.wheel <= 100
 
 
@@ -178,13 +178,23 @@ def test_no_full_lock_toward_a_bend_while_the_line_is_off_to_the_other_side():
     assert old.wheel == 0
 
 
+def test_full_lock_while_the_line_just_ahead_points_far_to_one_side():
+    # car 2026-12-22 hairpin: the first 2 h of the line pointed 45-65 deg right (>= 55 for 0.6 s), the wheel stayed at 62-80 %
+    c = Controller(ControlConfig())
+    cmd = c.update(lane_to(5.0, z=3.0), 0.04)  # the line ahead points ~59 deg right
+    assert cmd.wheel == 100 and "IN BEND RIGHT" in cmd.note
+    assert c.update(lane_to(0.3), 0.04).wheel < 100  # not committed: lets go when the line points ahead again
+    off = Controller(ControlConfig(sharp_heading_deg=0, sharp_from=0)).update(lane_to(5.0, z=3.0), 0.04)
+    assert off.wheel < 100
+
+
 def test_weak_side_turns_in_earlier():
     c = Controller(ControlConfig(steer_strength_left=0.5))
     assert c._turn_radius(-1) > c._turn_radius(1)  # weaker steering = bigger circle = start sooner
 
 
 def test_corners_can_be_switched_off():
-    cmd = Controller(ControlConfig(corners=False)).update(bend_lane(1.0, straight=1.0), 0.04)
+    cmd = Controller(ControlConfig(corners=False, sharp_heading_deg=0)).update(bend_lane(1.0, straight=1.0), 0.04)
     assert "CORNER" not in cmd.note and cmd.wheel < 100
 
 
@@ -220,7 +230,7 @@ def test_corner_commit_can_be_switched_off():
 
 def test_sustained_sharp_steering_goes_to_full_lock_and_commits():
     """Car 2026-12-15: in hairpins the line alone gave ~85 % for seconds; by hand it was full lock."""
-    c = Controller(ControlConfig(sharp_from=30.0, sharp_frames=4))
+    c = Controller(ControlConfig(sharp_from=30.0, sharp_frames=4, sharp_heading_deg=0))
     wheels = [c.update(lane_to(3.5, z=3.0), 0.04).wheel for _ in range(5)]  # ~84 % alone
     assert 75 < wheels[0] < 100 and wheels[-1] == 100
     cmd = c.update(lost_lane(), 0.04)
