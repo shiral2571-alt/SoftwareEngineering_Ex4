@@ -100,7 +100,7 @@ def check_video(url: str, src_args: dict, seconds: float, out_dir: Path, full_cf
     modes, gaps, last_t, snap = Counter(), [], None, None
     t_end = time.perf_counter() + seconds
     while time.perf_counter() < t_end:
-        f = src.read(timeout=1.0)
+        f = src.read(timeout=1.0 if snap else 8.0)  # ffmpeg needs a few seconds for the first frame
         if f is None:
             break
         if last_t is not None:
