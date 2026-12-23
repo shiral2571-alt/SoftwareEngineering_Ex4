@@ -40,6 +40,9 @@ corner_commit = false
 corner_max_turn = 200.0  # deg the car turned (measured from the camera) -> the corner is over
 hairpin_deg = 100.0  # bend in view >= this: commit to full lock at the turn-in point, never steer outward before it
 hairpin_min_turn = 0.5  # a hairpin's full lock ends only after turning this part of the bend seen (camera gyro)
+# Planned hairpin manoeuvre (vote -> latch -> approach on the outside -> full lock at the bend -> hold until real
+# dashes run straight ahead). OFF for the race track (no hairpins); switch on for a board with hairpins.
+plan_hairpins = false
 corner_hold_max = 30.0  # s, last resort only (10 s cut hairpins short: at 18 % a hairpin takes ~14 s)
 # Line lost: "reverse" = back up straight until the line is seen again; "circle" = old slow circle.
 lost_mode = "reverse"

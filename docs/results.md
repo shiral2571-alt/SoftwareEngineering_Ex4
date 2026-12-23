@@ -467,3 +467,13 @@ rule off for a track without hairpins (`[control] hairpin_deg = 0`).
   (minutes).
 - **Process lesson:** one run is not evidence; compare against a baseline, change one thing at a time, and
   record every run (original + overlay + CSV + overhead phone video).
+
+### Planned hairpin manoeuvre (2026-12-23, evening) - built, not yet driven
+
+`[control] plan_hairpins = true` (off by default: the race track has no hairpins). The big bend must be seen in
+4 of 7 frames (no flicker) -> the plan is latched and its distance counted down (speed x time, so it works
+when the line drops out) -> approach 0.8 h on the outside -> full lock 1 h before the bend -> hold until at
+least ~60 deg turned AND real dashes (not the edge fallback) run straight ahead. Replay of the hairpin drive:
+the plan latches 2-4 s before each hairpin, turn-in ~1 s earlier than before. The visible angle does not tell
+a U from a 90 deg corner (both 60-99 deg seen), so the plan also acts on ordinary sharp bends; their hold then
+ends on the straight dashes. Only a car test on the hard board can say if it works (replay is open-loop).

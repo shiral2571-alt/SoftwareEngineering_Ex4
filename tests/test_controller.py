@@ -270,3 +270,59 @@ def test_hairpin_full_lock_is_committed_until_part_of_it_is_turned():
         c.update(lost_lane(), 0.04, turned=1.0)
     notes = [c.update(straight_ahead, 0.04, turned=0.0).note for _ in range(4)]
     assert "TURNING" not in notes[-1]
+
+
+# ---- planned hairpin manoeuvre ([control] plan_hairpins) ----------------------------------------------
+
+def u_lane(dist=5.0, mode=DASHED):
+    """Straight for `dist` h, then a right bend of ~90 deg (only part of a U is visible, as on the car)."""
+    pts = [(0.0, z) for z in np.arange(2.0, dist + 0.01, 0.5)]
+    for a in np.radians(np.arange(15, 91, 15)):
+        pts.append((2.0 - 2.0 * math.cos(a), dist + 2.0 * math.sin(a)))
+    return LaneResult(path=[], path_ground=pts, mode=mode, confidence=1, surface="board",
+                      origin=(240, 270), frame_size=(480, 270), roi_top_y=150, camera=(240, 135, 288))
+
+
+def test_hairpin_plan_is_off_by_default():
+    c = Controller(ControlConfig())
+    notes = [c.update(u_lane(), 0.04).note for _ in range(8)]
+    assert not any("PLAN" in n for n in notes)
+
+
+def test_hairpin_plan_latches_after_a_vote_and_approaches_on_the_outside():
+    c = Controller(ControlConfig(plan_hairpins=True))
+    cmds = [c.update(u_lane(), 0.04) for _ in range(5)]
+    assert "PLAN" not in cmds[0].note  # one frame is not enough (no flicker)
+    assert "PLAN U RIGHT" in cmds[-1].note
+    assert cmds[-1].wheel < STRAIGHT  # right bend ahead -> first move out to the left
+
+
+def test_hairpin_plan_counts_down_and_turns_in_at_full_lock_even_without_a_line():
+    c = Controller(ControlConfig(plan_hairpins=True, plan_turn_in=1.0))
+    for _ in range(5):
+        c.update(u_lane(dist=3.0), 0.04)
+    cmds = [c.update(lost_lane(), 0.1) for _ in range(40)]  # line gone: the plan still knows the bend
+    first = next(i for i, cmd in enumerate(cmds) if cmd.wheel == 100)
+    assert "TURN IN" in cmds[first].note
+    assert all("PLANNED U RIGHT" in cmd.note and cmd.wheel == 100 for cmd in cmds[first + 1:first + 5])
+
+
+def test_planned_turn_is_not_released_by_the_edge_fallback_only_by_real_dashes():
+    c = Controller(ControlConfig(plan_hairpins=True, plan_min_turn=10.0, corner_exit_frames=2))
+    for _ in range(5):
+        c.update(u_lane(dist=1.0), 0.04)  # latch and turn in
+    for _ in range(10):  # turned enough, the line ahead looks straight but it is the edge fallback
+        cmd = c.update(lane_to(0.0, mode="edges"), 0.04, turned=5.0)
+    assert cmd.wheel == 100 and "PLANNED U" in cmd.note
+    notes = [c.update(lane_to(0.0), 0.04, turned=1.0).note for _ in range(4)]  # real dashes straight ahead
+    assert "PLANNED U" not in notes[-1]
+
+
+def test_hairpin_plan_is_dropped_when_the_bend_goes_the_other_way():
+    c = Controller(ControlConfig(plan_hairpins=True))
+    for _ in range(5):
+        c.update(u_lane(dist=8.0), 0.04)
+    left = u_lane(dist=8.0)
+    left.path_ground = [(-x, z) for x, z in left.path_ground]
+    notes = [c.update(left, 0.04).note for _ in range(8)]
+    assert "PLAN U RIGHT" not in notes[-1]

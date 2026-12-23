@@ -133,6 +133,18 @@ class ControlConfig:
     hairpin_deg: float = 100.0
     hairpin_min_turn: float = 0.5  # x the bend seen: turn at least this much (camera gyro) before letting go
     corner_exit_deg: float = 35.0
+    # Planned hairpin manoeuvre (off by default; for tracks with hairpins). See Controller._plan_step.
+    plan_hairpins: bool = False
+    plan_detect_deg: float = 60.0  # the whole visible line bends at least this much...
+    plan_vote_frames: int = 7  # ...in plan_vote_min of the last plan_vote_frames frames -> latch the plan
+    plan_vote_min: int = 4
+    plan_speed_full: float = 14.0  # h/s at speed 100 % (car: 60 cm in 1.76 s at 60 %) - counts the distance down
+    plan_wide: float = 0.8  # h: approach this far on the outside of the line
+    plan_turn_in: float = 1.0  # h: full lock when the bend is this close (~ distance driven during the delay)
+    plan_min_turn: float = 45.0  # gyro deg (reads ~75 % of real, so ~60 deg) before the planned turn may end...
+    plan_exit_deg: float = 20.0  # ...and then only when REAL dashes (not the edge fallback) run this straight ahead
+    # (a 90 deg corner then ends after ~90 deg, a U-turn goes on: it used to end on a false "straight" edge line)
+    plan_timeout: float = 4.0  # s without seeing the bend again -> drop the plan
     corner_exit_offset: float = 2.0
     corner_exit_frames: int = 2
     # The line alone asks for |wheel - 50| >= sharp_from (%) for sharp_frames frames in a row -> full lock

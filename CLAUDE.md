@@ -132,7 +132,7 @@ hairpins fail**. Diagnosis from recordings `20261222-210038_car`, `20261222-2156
    enters from the OUTSIDE at the right point (user, by hand: needs a planned, wide entry).
 Tried and reverted (sim): exit only when the line is within 15 deg (course/square 0/6); bends measured from the
 car's heading (steered the wrong way); wide aim from the current corner detector (rarely active).
-**Plan = latched hairpin manoeuvre** (matches the friend's blueprint, docs/blueprint_notes.md):
+**Built 2026-12-23 (`[control] plan_hairpins`, OFF by default; not yet driven):** latched hairpin manoeuvre (matches the friend's blueprint, docs/blueprint_notes.md):
 detect a big bend early (look up to ~10 h, vote over several frames so it does not flicker) -> latch
 {side, distance} and count the distance down with speed x time -> APPROACH on the outside (~0.3 road width,
 only if the outer border is visible) -> turn-in at full lock at the bend start -> HOLD full lock (also when the
