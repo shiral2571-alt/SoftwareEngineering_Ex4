@@ -91,6 +91,7 @@ class LaneResult:
     num_dashes: int = 0
     camera: tuple[float, float, float] = (0.0, 0.0, 1.0)  # (cx, horizon_y, focal) in original pixels
     debug: dict = field(default_factory=dict)
+    solids: list = field(default_factory=list)  # solid lines on the floor, each an (N, 2) array of (X, Z) in h
 
     @property
     def found(self) -> bool:
@@ -185,6 +186,8 @@ class LaneDetector:
             debug={"bev": bev, "mask": mask, "edge_mask": edge_mask, "ground": g,
                    "chain": [d.contour for d in chain],
                    "chain_centers": [d.center.copy() for d in chain]},
+            solids=[q for q in (self._trace(e, mask, g) for e in sorted(edges, key=lambda e: -e.length)[:4])
+                    if len(q) >= 4],
         )
 
     # ------------------------------------------------------------ bird's-eye view
@@ -398,6 +401,39 @@ class LaneDetector:
             n = n if np.dot(-p, n) >= 0 else -n  # toward the car
             out.append(p + half * n)
         return self._extend_to_car(out, g)
+
+    @staticmethod
+    def _trace(e: Blob, mask: np.ndarray, g: Ground, cell: float = 0.2, step: float = 0.4) -> np.ndarray:
+        """Points along a solid line of any shape (also around a corner), one end to the other.
+
+        The line's pixels are put into small cells; walking from cell to cell gives the distance along the line."""
+        x0, y0, w, h = cv2.boundingRect(e.contour)
+        blob = np.zeros((h, w), np.uint8)
+        cv2.drawContours(blob, [e.contour], -1, 255, cv2.FILLED, offset=(-x0, -y0))
+        vs, us = np.nonzero(blob & mask[y0:y0 + h, x0:x0 + w])
+        if us.size < 5:
+            return np.empty((0, 2))
+        P = np.stack([(us + x0) / g.ppu - g.bx, g.bz - (vs + y0) / g.ppu], axis=1)
+        keys, idx = np.unique(np.floor(P / cell).astype(int), axis=0, return_inverse=True)
+        idx = idx.reshape(-1)
+        cells = {tuple(k): i for i, k in enumerate(keys)}
+
+        def walk(start: int) -> np.ndarray:
+            dist = np.full(len(keys), -1.0)
+            dist[start], todo = 0.0, [start]
+            for i in todo:  # breadth first
+                a, b = keys[i]
+                for da in (-1, 0, 1):
+                    for db in (-1, 0, 1):
+                        j = cells.get((a + da, b + db))
+                        if j is not None and dist[j] < 0:
+                            dist[j] = dist[i] + cell * math.hypot(da, db)
+                            todo.append(j)
+            return dist
+
+        along = walk(int(np.argmax(walk(0))))[idx]  # from the far end of the line
+        bins = (along / step).astype(int)
+        return np.array([P[bins == b].mean(axis=0) for b in range(bins.max() + 1) if (bins == b).sum() >= 2])
 
     @staticmethod
     def _centerline(e: Blob, mask: np.ndarray, g: Ground) -> list[np.ndarray]:
