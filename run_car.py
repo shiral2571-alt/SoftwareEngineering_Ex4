@@ -49,8 +49,12 @@ def main() -> None:
     ap.add_argument("--out", default="recordings")
     ap.add_argument("--no-record", action="store_true")
     ap.add_argument("--car", help="car name (its WiFi name); default: the WiFi the laptop is connected to")
+    ap.add_argument("--hairpins", action="store_true",
+                    help="planned hairpin manoeuvre on (for a board with hairpins; [control] plan_hairpins)")
     args = ap.parse_args()
     cfg = load_config(args.config)
+    if args.hairpins:
+        cfg.control.plan_hairpins = True
     car_name = args.car if args.video else choose_car(args.car)
     profile = apply_profile(cfg, car_name)  # this car's calibration: cars/<wifi>.toml
     print(describe(car_name, profile))
