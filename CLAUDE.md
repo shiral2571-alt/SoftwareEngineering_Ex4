@@ -119,7 +119,8 @@ after the session. Say clearly what was not simulated.
 **Turn planner (`src/control/planner.py`) is merged into main (PRs #20, #21) and drove the car on 2026-12-23, 19:43:** easy pink board 62 s without
 a stop, ~5.5 laps (40 % then 50 %), no lost line; white board ~3.5 laps, then lost the line and left the board; hard pink board (30 %) failed early.
 Details with frame numbers: docs/results.md, last section. It is ON for our car (`planner = true` in `cars/WL_FPV_CAR_64898598.toml`);
-`run_car.py --old-rules` = the previous code. The recording is not in git (the repo is public, people are visible): Raz sends it as a zip.
+`run_car.py --old-rules` = the previous code. The recordings are not in git (the repo is public, people are visible): Raz gives them to Shiral on an external drive, with
+`recordings/HANDOFF.md` = detailed guide (what to do next, what was tried, which video belongs to which drive, analysis scripts). Read it if it exists.
 Next steps, in order:
 1. **White board, why it failed** (`recordings/20261223-194351_car`, frames 4035-5627; look at 189-193 s and 240-245 s). Nothing was analysed yet.
 2. More runs on the easy board: 50 % from the start, 3 runs of 60 s, both directions, filmed from above. Then try 60 %.
