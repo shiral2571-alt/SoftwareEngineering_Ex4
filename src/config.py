@@ -114,8 +114,12 @@ class ControlConfig:
     corners: bool = True
     corner_angle_deg: float = 40.0
     corner_preview: float = 6.0
+    # Turn in when a full-lock turn would end on the line after the bend, minus this lead (h): the distance
+    # driven before a command takes effect (~0.27 s video+loop at 30 % = ~1 h). < 0 = old rule (corner_turn_in).
+    corner_lead: float = 1.0
     corner_turn_in: float = 1.6  # car 2026-12-15: 1.3 turned ~1 s late; sim course/square/random 6/6 at 30 %
-    corner_speed: float = 0.6
+    corner_speed: float = 0.85  # x the limit on the way into a corner (0.6 = 18 % at limit 30: the car crawled)
+    turn_speed: float = 1.0  # x the limit while committed to full lock (the circle does not depend on speed)
     # Commit to a corner once full lock starts: keep full lock until the line ahead runs straight ahead
     # (within corner_exit_deg, nearest point within corner_exit_offset h) for corner_exit_frames frames,
     # after at least corner_hold_min s; give up after corner_hold_max s. Pink-board hairpins took ~7 s
@@ -129,6 +133,20 @@ class ControlConfig:
     hairpin_deg: float = 100.0
     hairpin_min_turn: float = 0.5  # x the bend seen: turn at least this much (camera gyro) before letting go
     corner_exit_deg: float = 35.0
+    # Planned hairpin manoeuvre (off by default; for tracks with hairpins). See Controller._plan_step.
+    plan_hairpins: bool = False
+    plan_detect_deg: float = 60.0  # the whole visible line bends at least this much...
+    plan_vote_frames: int = 7  # ...in plan_vote_min of the last plan_vote_frames frames -> latch the plan
+    plan_vote_min: int = 4
+    plan_speed_full: float = 14.0  # h/s at speed 100 % (car: 60 cm in 1.76 s at 60 %) - counts the distance down
+    plan_wide: float = 0.8  # h: approach this far on the outside of the line
+    plan_turn_in: float = 1.0  # h: full lock when the bend is this close (~ distance driven during the delay)
+    plan_min_turn: float = 15.0  # gyro deg (reads ~75 % of real, so ~20 deg) before the planned turn may end...
+    # (car 2026-12-23: with 45 a 90 deg corner was held to ~225 deg: the dashes ran straight after ~27 deg already)
+    plan_exit_deg: float = 20.0  # ...and then only when REAL dashes (not the edge fallback) run this straight ahead
+    # (a 90 deg corner then ends after ~90 deg, a U-turn goes on: it used to end on a false "straight" edge line)
+    plan_cancel_deg: float = 30.0  # at turn-in, the line just ahead points this far the OTHER way -> drop the plan
+    plan_timeout: float = 4.0  # s without seeing the bend again -> drop the plan
     corner_exit_offset: float = 2.0
     corner_exit_frames: int = 2
     # The line alone asks for |wheel - 50| >= sharp_from (%) for sharp_frames frames in a row -> full lock
@@ -136,6 +154,7 @@ class ControlConfig:
     # 0 = off.
     sharp_from: float = 30.0
     sharp_frames: int = 4
+    sharp_heading_deg: float = 55.0  # the first 2 h of the line point >= this to one side: in the bend -> full lock; 0 = off (sim: 45 hurt square corners)
     sharp_commit: bool = True
     # What to do when the line is lost: "reverse" = back up straight (the way the car came) until the
     # line is seen again; "circle" = the slow circle above. Reverse is the only reverse an autonomous
@@ -191,6 +210,12 @@ class CarConfig:
     control_port: int = 23458
     video_url: str = "rtsp://172.16.11.1/live/ch00_1"
     rtsp_transport: str = ""  # "" = FFmpeg default, or "udp" / "tcp" if the stream is unreliable
+    # How the stream is decoded (src/car/video.py): "opencv" (built-in) or "ffmpeg" (separate process,
+    # scaled to video_scale_width; needs ffmpeg or `pip install imageio-ffmpeg`). video_low_delay adds
+    # FFmpeg options that skip the RTP reorder wait. Pick with `check_car.py --latency-compare`.
+    video_backend: str = "opencv"
+    video_scale_width: int = 640
+    video_low_delay: bool = True
     # This car's camera model (from `python calibrate_camera.py`); 0 = use [vision] horizon / focal.
     # Applied only when driving the car (run_car, check_car, run_web --car), so the course videos
     # keep their own camera model.
@@ -287,3 +312,9 @@ def load_config(path: str | Path | None = None) -> Config:
         with open(p, "rb") as fh:
             _apply(cfg, tomllib.load(fh))
     return cfg
+
+
+def video_source_args(car) -> dict:
+    """Keyword arguments for LatestFrameSource from the [car] settings."""
+    return dict(transport=car.rtsp_transport, backend=car.video_backend, scale_width=car.video_scale_width,
+                low_delay=car.video_low_delay)

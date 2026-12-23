@@ -104,8 +104,8 @@ def test_steer_min_jumps_over_the_dead_zone():
     assert abs(jump.wheel - 50) == pytest.approx(25 + small * 25 / 50, abs=0.2)  # starts from 25 %
     assert Controller(ControlConfig(steer_min=25)).update(lane_to(0.0), 0.04).wheel == 50  # straight stays straight
     for x in (1.0, 2.0, 3.0):  # stronger errors: more steering, never beyond full lock
-        hard = Controller(ControlConfig(steer_min=25)).update(lane_to(x, z=3.0), 0.04)
-        soft = Controller(ControlConfig()).update(lane_to(x, z=3.0), 0.04)
+        hard = Controller(ControlConfig(steer_min=25, sharp_heading_deg=0)).update(lane_to(x, z=3.0), 0.04)
+        soft = Controller(ControlConfig(sharp_heading_deg=0)).update(lane_to(x, z=3.0), 0.04)
         assert soft.wheel < hard.wheel <= 100
 
 
@@ -150,11 +150,42 @@ def bend_lane(side=1.0, straight=3.0, after=3.0):
 def test_corner_ahead_slows_down_then_turns_in_early_at_full_lock():
     far = Controller(ControlConfig()).update(bend_lane(1.0, straight=3.0), 0.04)
     assert "CORNER AHEAD" in far.note
-    assert far.speed <= 0.6 * 60 + 0.01  # slowing down before the corner
-    near = Controller(ControlConfig()).update(bend_lane(1.0, straight=1.5), 0.04)
+    assert far.speed <= ControlConfig().corner_speed * 60 + 0.01  # slowing down before the corner
+    near = Controller(ControlConfig()).update(bend_lane(1.0, straight=1.0), 0.04)
     assert near.wheel == 100 and "CORNER RIGHT" in near.note  # full lock before the line itself turns
-    left = Controller(ControlConfig()).update(bend_lane(-1.0, straight=1.5), 0.04)
+    left = Controller(ControlConfig()).update(bend_lane(-1.0, straight=1.0), 0.04)
     assert left.wheel == 0
+
+
+def test_turn_in_waits_until_a_full_lock_turn_would_end_on_the_road_after_the_bend():
+    # bend 3 h ahead: a full-lock turn now would end 1.4 h before the road after the bend -> wait
+    cmd = Controller(ControlConfig()).update(bend_lane(1.0, straight=1.5), 0.04)
+    assert "CORNER AHEAD" in cmd.note and cmd.wheel < 100
+    # the old rule (turn in at 1.6 x the turning radius from the bend) turned in already here
+    old = Controller(ControlConfig(corner_lead=-1.0)).update(bend_lane(1.0, straight=1.5), 0.04)
+    assert old.wheel == 100
+
+
+def test_no_full_lock_toward_a_bend_while_the_line_is_off_to_the_other_side():
+    # car 2026-12-22 (this line, seen 16.1 s into the drive): it ran off to the right, then bent left;
+    # full lock left drove the car off the board on the inside of the bend
+    lane = bend_lane(-1.0)
+    lane.path_ground = [(0.4, 2.0), (1.0, 3.3), (1.2, 3.8), (1.3, 4.2), (1.5, 4.6), (1.5, 4.8), (1.5, 5.0),
+                        (1.5, 5.2), (1.3, 5.5)]
+    cmd = Controller(ControlConfig(steer_strength_left=0.8)).update(lane, 0.04)  # as our car
+    assert cmd.wheel > 50  # back toward the line first
+    old = Controller(ControlConfig(steer_strength_left=0.8, corner_lead=-1.0)).update(lane, 0.04)
+    assert old.wheel == 0
+
+
+def test_full_lock_while_the_line_just_ahead_points_far_to_one_side():
+    # car 2026-12-22 hairpin: the first 2 h of the line pointed 45-65 deg right (>= 55 for 0.6 s), the wheel stayed at 62-80 %
+    c = Controller(ControlConfig())
+    cmd = c.update(lane_to(5.0, z=3.0), 0.04)  # the line ahead points ~59 deg right
+    assert cmd.wheel == 100 and "IN BEND RIGHT" in cmd.note
+    assert c.update(lane_to(0.3), 0.04).wheel < 100  # not committed: lets go when the line points ahead again
+    off = Controller(ControlConfig(sharp_heading_deg=0, sharp_from=0)).update(lane_to(5.0, z=3.0), 0.04)
+    assert off.wheel < 100
 
 
 def test_weak_side_turns_in_earlier():
@@ -163,14 +194,14 @@ def test_weak_side_turns_in_earlier():
 
 
 def test_corners_can_be_switched_off():
-    cmd = Controller(ControlConfig(corners=False)).update(bend_lane(1.0, straight=1.5), 0.04)
+    cmd = Controller(ControlConfig(corners=False, sharp_heading_deg=0)).update(bend_lane(1.0, straight=1.0), 0.04)
     assert "CORNER" not in cmd.note and cmd.wheel < 100
 
 
 def test_committed_corner_keeps_full_lock_when_the_line_is_unclear():
     """Pink-board hairpins: mid-turn the line is lost or wrong, but the car must keep turning."""
     c = Controller(ControlConfig(corner_commit=True))
-    assert c.update(bend_lane(1.0, straight=1.5), 0.04).wheel == 100
+    assert c.update(bend_lane(1.0, straight=1.0), 0.04).wheel == 100
     for lane in (lost_lane(), lane_to(-2.0), lane_to(3.0, z=2.0), lost_lane()):
         cmd = c.update(lane, 0.04)
         assert cmd.wheel == 100 and "TURNING RIGHT" in cmd.note and cmd.speed > 0
@@ -178,7 +209,7 @@ def test_committed_corner_keeps_full_lock_when_the_line_is_unclear():
 
 def test_committed_corner_ends_when_the_line_runs_straight_ahead_again():
     c = Controller(ControlConfig(corner_commit=True, corner_hold_min=0.1, corner_exit_frames=3))
-    c.update(bend_lane(-1.0, straight=1.5), 0.04)
+    c.update(bend_lane(-1.0, straight=1.0), 0.04)
     notes = [c.update(lane_to(0.1), 0.1).note for _ in range(6)]
     assert "TURNING LEFT" in notes[0] and "TURNING" not in notes[-1]
     assert c.update(lane_to(0.0), 0.04).wheel == pytest.approx(STRAIGHT, abs=3)
@@ -186,20 +217,20 @@ def test_committed_corner_ends_when_the_line_runs_straight_ahead_again():
 
 def test_committed_corner_gives_up_after_hold_max():
     c = Controller(ControlConfig(corner_commit=True, corner_hold_max=1.0))
-    c.update(bend_lane(1.0, straight=1.5), 0.04)
+    c.update(bend_lane(1.0, straight=1.0), 0.04)
     notes = [c.update(lost_lane(), 0.1).note for _ in range(15)]
     assert "TURNING" in notes[0] and not any("TURNING" in n for n in notes[-4:])
 
 
 def test_corner_commit_can_be_switched_off():
     c = Controller(ControlConfig(corner_commit=False))
-    c.update(bend_lane(1.0, straight=1.5), 0.04)
+    c.update(bend_lane(1.0, straight=1.0), 0.04)
     assert "TURNING" not in c.update(lane_to(0.0), 0.04).note
 
 
 def test_sustained_sharp_steering_goes_to_full_lock_and_commits():
     """Car 2026-12-15: in hairpins the line alone gave ~85 % for seconds; by hand it was full lock."""
-    c = Controller(ControlConfig(sharp_from=30.0, sharp_frames=4))
+    c = Controller(ControlConfig(sharp_from=30.0, sharp_frames=4, sharp_heading_deg=0))
     wheels = [c.update(lane_to(3.5, z=3.0), 0.04).wheel for _ in range(5)]  # ~84 % alone
     assert 75 < wheels[0] < 100 and wheels[-1] == 100
     cmd = c.update(lost_lane(), 0.04)
@@ -239,3 +270,79 @@ def test_hairpin_full_lock_is_committed_until_part_of_it_is_turned():
         c.update(lost_lane(), 0.04, turned=1.0)
     notes = [c.update(straight_ahead, 0.04, turned=0.0).note for _ in range(4)]
     assert "TURNING" not in notes[-1]
+
+
+# ---- planned hairpin manoeuvre ([control] plan_hairpins) ----------------------------------------------
+
+def u_lane(dist=5.0, mode=DASHED):
+    """Straight for `dist` h, then a right bend of ~90 deg (only part of a U is visible, as on the car)."""
+    pts = [(0.0, z) for z in np.arange(2.0, dist + 0.01, 0.5)]
+    for a in np.radians(np.arange(15, 91, 15)):
+        pts.append((2.0 - 2.0 * math.cos(a), dist + 2.0 * math.sin(a)))
+    return LaneResult(path=[], path_ground=pts, mode=mode, confidence=1, surface="board",
+                      origin=(240, 270), frame_size=(480, 270), roi_top_y=150, camera=(240, 135, 288))
+
+
+def test_hairpin_plan_is_off_by_default():
+    c = Controller(ControlConfig())
+    notes = [c.update(u_lane(), 0.04).note for _ in range(8)]
+    assert not any("PLAN" in n for n in notes)
+
+
+def test_hairpin_plan_latches_after_a_vote_and_approaches_on_the_outside():
+    c = Controller(ControlConfig(plan_hairpins=True))
+    cmds = [c.update(u_lane(), 0.04) for _ in range(5)]
+    assert "PLAN" not in cmds[0].note  # one frame is not enough (no flicker)
+    assert "PLAN U RIGHT" in cmds[-1].note
+    assert cmds[-1].wheel < STRAIGHT  # right bend ahead -> first move out to the left
+
+
+def test_hairpin_plan_counts_down_and_turns_in_at_full_lock_even_without_a_line():
+    c = Controller(ControlConfig(plan_hairpins=True, plan_turn_in=1.0))
+    for _ in range(5):
+        c.update(u_lane(dist=3.0), 0.04)
+    cmds = [c.update(lost_lane(), 0.1) for _ in range(40)]  # line gone: the plan still knows the bend
+    first = next(i for i, cmd in enumerate(cmds) if cmd.wheel == 100)
+    assert "TURN IN" in cmds[first].note
+    assert all("PLANNED U RIGHT" in cmd.note and cmd.wheel == 100 for cmd in cmds[first + 1:first + 5])
+
+
+def test_planned_turn_is_not_released_by_the_edge_fallback_only_by_real_dashes():
+    c = Controller(ControlConfig(plan_hairpins=True, plan_min_turn=10.0, corner_exit_frames=2, plan_turn_in=4.0))
+    for _ in range(30):  # latch, approach, turn in (bend seen ~82 deg, well above plan_detect_deg on any machine)
+        if "TURN IN" in c.update(u_lane(dist=3.0), 0.04).note:
+            break
+    assert c._turn is not None
+    for _ in range(10):  # turned enough, the line ahead looks straight but it is the edge fallback
+        cmd = c.update(lane_to(0.0, mode="edges"), 0.04, turned=5.0)
+    assert cmd.wheel == 100 and "PLANNED U" in cmd.note
+    notes = [c.update(lane_to(0.0), 0.04, turned=1.0).note for _ in range(4)]  # real dashes straight ahead
+    assert "PLANNED U" not in notes[-1]
+
+
+def test_hairpin_plan_is_dropped_when_the_bend_goes_the_other_way():
+    c = Controller(ControlConfig(plan_hairpins=True))
+    for _ in range(5):
+        c.update(u_lane(dist=8.0), 0.04)
+    left = u_lane(dist=8.0)
+    left.path_ground = [(-x, z) for x, z in left.path_ground]
+    notes = [c.update(left, 0.04).note for _ in range(8)]
+    assert "PLAN U RIGHT" not in notes[-1]
+
+
+def test_hairpin_plan_is_cancelled_at_turn_in_when_the_line_ahead_runs_the_other_way():
+    # car 2026-12-23: it turned in right while the line just ahead pointed 70 deg left
+    c = Controller(ControlConfig(plan_hairpins=True, plan_turn_in=2.0))
+    for _ in range(5):
+        c.update(u_lane(dist=3.0), 0.04)
+    assert c._plan is not None
+    left = lane_to(-5.0, z=2.0)  # line just ahead points ~70 deg left
+    for _ in range(20):
+        cmd = c.update(left, 0.1)
+    assert "PLANNED U RIGHT" not in cmd.note and cmd.wheel < 50
+
+
+def test_the_plan_replaces_the_old_hairpin_rule():
+    # car 2026-12-23: the old rule saw a "180 deg hairpin" in a 90 deg corner and held full lock for 24 s
+    assert "HAIRPIN" in Controller(ControlConfig()).update(hairpin_lane(), 0.04).note
+    assert "HAIRPIN" not in Controller(ControlConfig(plan_hairpins=True)).update(hairpin_lane(), 0.04).note

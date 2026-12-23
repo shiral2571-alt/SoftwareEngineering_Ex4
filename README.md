@@ -4,8 +4,9 @@ Software Engineering course, Ex4. A small RC car with a WiFi camera on its roof 
 around a track: **no human in the loop**. Our computer watches the camera feed, finds the lane,
 and sends steering and speed commands in real time.
 
-> Status: phone web app done (stage 6); car adapter ready for the real car (stage 7). See [CLAUDE.md](CLAUDE.md#status--decisions)
-> for the live progress checklist.
+> Status (2026-12-23): the real car drives the race-like track autonomously at a 50 % speed limit, ~3-4 laps
+> per minute ([docs/results.md](docs/results.md#race-track-2026-12-23-the-car-drives-it)). Not every run is clean yet. Tight hairpins
+> (an older board) still fail. Live checklist: [CLAUDE.md](CLAUDE.md#status--decisions).
 
 ## The problem
 
@@ -72,7 +73,7 @@ The same code runs on a recorded video, in the simulator, and on the real car; o
 
 **Out of scope**
 - Manual driving as part of a race (no human in the loop; a manual mode may exist only for setup/debug).
-- Reverse driving, obstacle avoidance, other cars on the track.
+- Reverse driving (except a short, straight back-up to find a lost line), obstacle avoidance, other cars on the track.
 - Changing the car's hardware or firmware.
 - Heavy deep-learning models that need a GPU (we start simple: classic computer vision + PD control).
 
@@ -86,18 +87,26 @@ The same code runs on a recorded video, in the simulator, and on the real car; o
 | 6 | Overlay on real videos: middle line + Wheel + Speed, CSV + overlay video | `run_video.py`, results in [docs/results.md](docs/results.md) |
 | 4, 5 | Simulator + control loop driving laps in it | `run_sim.py`, `src/sim/`, results in [docs/results.md](docs/results.md) |
 | 8 | Testing strategy | [docs/testing_strategy.md](docs/testing_strategy.md); `python -m pytest`, CI on every PR |
-| 7, 9–11 | Benchmark/training, races, demo, conclusions | coming in the next stages |
+| 7 | Benchmark / tuning | simulator benchmark `run_sim.py --runs N`, exact replay of car recordings; numbers in [docs/results.md](docs/results.md) |
+| 9 | Race recordings: original video, overlay video, CSV `time,frame,wheel,speed` | `recordings/<date>_car/` (not committed: large videos) |
+| 10 | Demo | phone overhead videos of the car runs (kept by the team) |
+| 11 | Conclusions | [docs/results.md](docs/results.md#conclusions-so-far-2026-12-23) |
+| – | Notes from a classmate's design document | [docs/blueprint_notes.md](docs/blueprint_notes.md) |
 
 ## Repository layout
 
 ```
-docs/        SRS, simulator review, testing strategy, results
+docs/        SRS, simulator review, testing strategy, results + conclusions, blueprint notes
 src/vision/  middle-line detection, overlay drawing
 src/core/    frame sources, pipeline (one loop step), recorder (videos + CSV)
 src/config.py  all parameters with defaults; config.toml overrides them
 src/control/ lane position -> wheel/speed controller
 src/sim/     simulator: tracks (track.py), car + FPV camera + scoring (simulator.py)
-src/car/     real car: protocol.py (UDP packets), video.py (newest-frame RTSP), link.py (safe sender)
+src/car/     real car: protocol.py (UDP packets), video.py (newest-frame video, OpenCV or ffmpeg), link.py (safe sender),
+             profile.py (per-car calibration file chosen by the car's WiFi)
+src/vision/gyro.py  camera "gyro": how far the car turned, from the background shift
+cars/        one calibration file per car (commit them)
+check_car.py, run_car.py, calibrate_camera.py   real car: checks, autonomous driving, camera calibration
 src/webapp/  phone web app: session.py (control loop: simulator / car / video), server.py (page + API)
 tests/       pytest tests
 data/        FPV input videos (download yourself, not committed)
@@ -200,14 +209,18 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
    - **Steering per side**: `run_car.py`, `M`, hold `W`+`A` then `W`+`D` and compare the circles. Many
      course cars turn weaker to one side. Left circle twice as big as the right one ->
      add `steer_strength_left = 0.5` to the car's file in `cars/` (or `steer_strength_right`).
-   - `python check_car.py --latency`: camera pointed at the laptop screen, measures the video delay.
+   - `python check_car.py --latency-compare --write`: camera pointed at the laptop screen; measures the video
+     delay of every way of reading the stream and saves the fastest in the car's file. Our car: a separate
+     **ffmpeg** process over TCP, 225 ms (OpenCV: ~470 ms). ffmpeg comes with `pip install -r requirements.txt`
+     (`imageio-ffmpeg`); if it is missing the car still drives with OpenCV and a warning.
    - `python check_car.py --view`: live camera with detection; the car does not move.
    - **Calibrate the camera** (once per car): car on a straight part of the track, `check_car.py --view`,
      press `P` 3–5 times, then `python calibrate_camera.py recordings/<date>_check/picture_*.jpg --write`
      (works later too, after reconnecting to the internet: the pictures' folder remembers the car).
      Each car's camera sits differently; without this the line is often not found.
    - Commit the new `cars/*.toml` file so your teammate has it too.
-3. `python run_car.py --max-speed 40`: autonomous driving. **Starts stopped**; `Space` start/stop,
+3. `python run_car.py --max-speed 50`: autonomous driving (50 % = our tested race setting, 2026-12-23).
+   **Starts stopped**; `Space` start/stop,
    `+` / `-` raise / lower the top speed by 10 % while driving (it slows down in turns in proportion),
    `Q` stop and quit. `M` = manual: **hold** `W` forward / `S` backward, `A` / `D` steer; release = stop.
    Reverse exists only in manual driving. Everything is recorded to `recordings/`.

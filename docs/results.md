@@ -358,3 +358,146 @@ Sim after the change (car-like, 30 %): course / square / random 6/6, pink 0/6 (a
   it, and at the turn-in point go to full lock **committed**, which may end only after turning
   `hairpin_min_turn` (half) of the bend seen. Replay of that entry: straight from 130.6 s instead of 24 % left,
   continuous full lock from 131.6 s (2.3 s earlier). Sim (car-like, 30 %): course / square / random / mat 6/6.
+
+### Video delay: ways of reading the stream (2026-12-21)
+
+Old setting (OpenCV's FFmpeg, `nobuffer` + `low_delay` only): median **512 ms** (173-863). Following a
+classmate's blueprint (typical 120-250 ms): low-delay options that skip FFmpeg's RTP reorder wait
+(`max_delay 0`, `reorder_queue_size 0`), UDP vs TCP, and an ffmpeg process that scales to 640 px and pipes
+raw frames (no Python lock contention). `check_car.py --latency-compare` measures them all on the car;
+results to be added here.
+
+**On the car (2026-12-21, evening):** every OpenCV variant measured about the same: old options 528 ms,
+low delay 471, low delay + UDP 478, + TCP 462 ms (12 flashes each; frames arrived at 22-25 fps while the
+camera sends 30-32). The ffmpeg-pipe variants did not report (a file-mode bug was fixed afterwards; the
+RTSP command was not affected, so they need to be measured again).
+
+### Car drive 20261221-202519: the car crawls in turns
+
+Overhead videos: in both drives the car reached a hairpin and turned there for 10-14 s without getting
+through. Camera gyro during full lock: 9.6, 11.1, 7.4 and **4.1 deg/s** (by hand at 30 %: ~55 deg/s, same
+circle). At 18 % (0.6 x limit 30) with full lock the toy car nearly stalls (tyre scrub). Changed: committed
+full lock drives at the limit (`turn_speed` 1.0), the approach at 0.85 x limit, the slowest speed 25 %
+(`min_speed` 50 at max 60). Sim (car-like, 30 %): course / random 6/6, square 4/6 (8 frames off), pink 5 laps.
+
+**Video delay after the ffmpeg fix (2026-12-21, `check_car.py --latency-compare`, 12 flashes each):**
+
+| Way of reading the stream | Median delay |
+|---|---|
+| OpenCV, old options | 499 ms |
+| OpenCV, low delay (UDP / TCP) | 465-473 ms |
+| ffmpeg process, 640 px, UDP | 247 ms |
+| **ffmpeg process, 640 px, TCP** | **225 ms** (saved for our car) |
+
+The separate ffmpeg process halves the delay (the camera reports no frame rate, so `-fps_mode passthrough`
+is required). The car's lights blink during the test; that does not mean the stream is missing.
+
+### Car drive 2026-12-22 (ffmpeg video, limit 30 %): geometric corner turn-in
+
+The first 90 deg right corner and the bottom-left hairpin were driven well (overhead video). The car left the
+board at the 90 deg LEFT bend right after that hairpin: it was still coming back to the line (the line ran
+1.5 h to its right) and the old rule (full lock once the bend is within 1.6 x the turning radius = 5.4 h for
+the weak left side) turned in ~20 cm early and cut inside, off the board.
+
+New rule (`[control] corner_lead`): turn in when a full-lock circle started now would end on the line
+*after* the bend (within `corner_lead` h, the distance driven during the video + loop delay). It uses where
+the line really is, so it waits while the car is off to one side. Replay of that drive: the car keeps steering
+toward the line (~70 % right) instead of full left; earlier corners unchanged. Sim (car-like, 30 %, 6 starts):
+course 6/6 -> 6/6, random 6/6 -> 6/6, square 4/6 -> 5/6, pink 0/6 both (fewer frames off the road).
+`corner_lead = -1` restores the old rule. To verify on the car.
+
+Same drive, the bottom-left right-hand hairpin (the user, from the overhead video: late and not wide, it
+missed the dashed line). The camera never saw more than ~60-70 deg of that U, so the hairpin rule (>= 100 deg
+visible) never fired; for ~1.2 s the line just in front of the car pointed 45-65 deg right while the wheel
+stayed at 62-80 %, and full lock came only at 9.2 s. New: if the first 2 h of the line point >=
+`sharp_heading_deg` (55) to one side, the car is inside the bend -> full lock while that lasts (not committed).
+Replay: full lock from ~8.6 s (0.6 s earlier). Sim (car-like, 30 %): 45 deg hurt square (2/6); 55 deg: course
+6/6, random 6/6, square 6/6 (was 5/6), pink 0/6 but 1.5 laps/min (was 0.5). "Wide" entry (swing out before a
+hairpin) is not done: the hairpin is not recognised early because only part of the U is visible.
+
+### Pink-board hairpins, second drive 2026-12-22 (21:56): still failing
+
+Recording `20261222-215650_car` + overhead video. The camera sees each hairpin 2-3 s ahead (the line bends
+60-90 deg at 7-9 h), but the corner detection flickers (beyond `corner_preview`, then the line near the car
+already points into the bend), the wheel sits at 70-80 % for ~1 s inside the bend, and full lock is released
+after ~100 deg on the gyro (~130 deg real) because the line ahead looks straight. The car's full-lock circle is
+about the hairpin's own radius, so it only fits from the outside of the road. Quick fixes (exit only when the
+line is within 15 deg; bends measured from the car's heading; a wide aim from the current detector) were worse
+in the simulator or in the replay and were reverted. A planned, latched hairpin manoeuvre is described in
+CLAUDE.md ("NEXT"); not built, because the race track has no hairpins.
+
+## Race track (2026-12-23): the car drives it
+
+A new, easier pink track (a rounded loop with S-bends, no hairpins; faint pencil lines of an older drawing
+still on the board), probably close to the race track. Recording `20261223-151018_car`, two overhead videos.
+Code as on branch `fix/video-latency` (commit `8d04852`).
+
+| Run | Limit | Duration | Result |
+|---|---|---|---|
+| 1 | 30 % | 30 s | left the board after ~22 s (see below), ~0.6 laps |
+| 2 | 50 % | 60 s | clean, ~3.6 laps/min (from the camera gyro: 983 deg / 0.75 / 360; to confirm by counting laps on the overhead video) |
+
+Whole recording: 3151 frames, dashed line found in 70 % of them (edges 16 %, hold 11 %, lost 3 %), 8 ms per
+frame, no reverse, no watchdog stops. The car ignores the faint pencil lines.
+
+Replay of run 1 (exact replay, wheel within 1 % of the recording): a right turn was committed at full lock
+("in the bend", 58 deg), then the detected line ran along another stretch of road and the board edge and
+looked like a U: "HAIRPIN LEFT 100 deg" -> committed full lock left -> off the board. In run 2 the hairpin rule
+never fired (only normal corner / sharp-turn rules: 29 right, 13 left). **One run each, so no conclusion
+yet** (team decision: no algorithm change until more track runs). Candidate if it repeats: switch the hairpin
+rule off for a track without hairpins (`[control] hairpin_deg = 0`).
+
+### Second easy-track session (2026-12-23, 17:59, `20261223-175946_car`, plan off)
+
+| Segment | Limit | Until it failed | Laps (gyro estimate) | What happened |
+|---|---|---|---|---|
+| 13.9-28.2 s | 50 % | ~12 s | ~1.0 | after a right turn the line went HOLD (frozen); SHARP LEFT committed on it, full lock left, off the board |
+| 37.0-63.9 s | 30 % | ~24 s | ~0.6 | phantom bend in EDGES mode, "HAIRPIN LEFT 110 deg", full lock left, off the board |
+| 81.6-123.8 s | 40 % | ~38 s | ~2.0 (~3.1/min) | ran wide off the board edge in a right turn, then stood still |
+
+So the hairpin rule failure of run 1 above **repeated**: the same false "HAIRPIN LEFT" at 30 % in both sessions, and
+these were the only two times that rule committed a turn on the easy track. In exact replay with
+`hairpin_deg = 0` both false turns disappear (wheel stays ~62-73 % right, following the dashes); what the car does after that needs
+a drive. Over both sessions: 1 clean 60 s run, 4 segments that left the board. Not reliable enough yet.
+
+## Conclusions (so far, 2026-12-23)
+
+- **What works:** the same pipeline (bird's-eye lane detector -> pure pursuit with corner rules -> UDP) runs on
+  recorded videos, in the simulator and on the real car, at 7-9 ms per frame. On the race-like track the car
+  drives autonomously at a 50 % limit, ~3-4 laps per minute, which meets the pass criterion (one lap < 60 s)
+  and the team goal. It is not reliable yet: one of two 50 % runs left the board after ~1 lap.
+- **What mattered most on the real car** (each found from recordings, not from the simulator):
+  1. camera model per car (horizon, focal) - without it the line was not found at all;
+  2. throttle minimum and steering dead zone per car - otherwise "the steering does not work";
+  3. video delay: OpenCV ~470 ms -> separate ffmpeg process 225 ms;
+  4. turning at full lock early and holding it through the corner (the line alone gave ~80 %), released by
+     the angle turned (camera gyro), not by a timer;
+  5. never crawling in turns (at 18 % the car stalled; at the limit it turns ~55 deg/s).
+- **What does not work yet:** tight hairpins whose radius equals the car's tightest circle (pink board 1).
+  They need a planned outside entry; the camera sees only part of the U.
+- **Simulator:** essential for building the pipeline and for safety tests, but it did not predict the
+  hairpin problems; at the track, replaying recordings (seconds) was a better check than simulator benchmarks
+  (minutes).
+- **Process lesson:** one run is not evidence; compare against a baseline, change one thing at a time, and
+  record every run (original + overlay + CSV + overhead phone video).
+
+### Planned hairpin manoeuvre (2026-12-23, evening)
+
+`[control] plan_hairpins = true` (off by default: the race track has no hairpins). The big bend must be seen in
+4 of 7 frames (no flicker) -> the plan is latched and its distance counted down (speed x time, so it works
+when the line drops out) -> approach 0.8 h on the outside -> full lock 1 h before the bend -> hold until at
+least ~60 deg turned AND real dashes (not the edge fallback) run straight ahead. Replay of the hairpin drive:
+the plan latches 2-4 s before each hairpin, turn-in ~1 s earlier than before. The visible angle does not tell
+a U from a 90 deg corner (both 60-99 deg seen), so the plan also acts on ordinary sharp bends; their hold then
+ends on the straight dashes. Only a car test on the hard board can say if it works (replay is open-loop).
+
+### First drives with the plan (2026-12-23, 17:56-18:00, hard track = rounded rectangle, 90 deg corners)
+
+`20261223-175629_car` (plan on, 30 %): the plan acted on ordinary 90 deg corners and held full lock far too
+long (one corner 170 gyro deg, ~225 deg real): "real dashes straight ahead" showed up after ~27 deg, but the
+minimum turn (45 gyro deg) did not allow the exit yet, later the dashes were gone. Once it turned in right
+while the line just ahead pointed 70 deg left. `20261223-175805_car` (plan off, 40 %): the old hairpin rule
+saw a "180 deg hairpin" in a corner and held full lock for 24 s. Changes: planned turn may end after ~20 deg
+when real dashes run straight; the plan replaces the old hairpin rule; turn-in is cancelled when the line
+just ahead runs the other way. Replay can only check the first decision of each turn (open loop) - to verify
+on the car (`run_car.py --hairpins`).
