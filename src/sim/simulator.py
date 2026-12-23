@@ -145,13 +145,15 @@ class Simulator:
 
     # ------------------------------------------------------------ rendering
     def _make_background(self, seed: int) -> np.ndarray:
-        """Above the horizon: a simple room (wall, furniture, ceiling lights)."""
+        """Above the horizon: a simple room (wall, furniture) all around the car, as a 360 deg panorama
+        (focal pixels per radian), so it slides sideways when the car turns, like a real room."""
         rng = np.random.default_rng(seed + 1)
-        w, h = self.cfg.width, int(self.vision.horizon * self.cfg.height) + 2
+        f = self.vision.focal * self.cfg.width
+        w, h = max(self.cfg.width, int(round(2 * math.pi * f))), int(self.vision.horizon * self.cfg.height) + 2
         img = np.zeros((h, w, 3), np.uint8)
         for y in range(h):
             img[y] = np.array([205, 205, 200]) - 40 * (y / h)  # wall, darker near the floor
-        for _ in range(8):  # tables, cupboards, legs
+        for _ in range(int(8 * w / self.cfg.width)):  # tables, cupboards, legs
             x0, bw = int(rng.uniform(0, w)), int(rng.uniform(20, 160))
             y0 = int(rng.uniform(0.2, 0.8) * h)
             color = [(90, 120, 150), (70, 70, 70), (150, 170, 190)][int(rng.integers(3))]
@@ -176,7 +178,9 @@ class Simulator:
         img = cv2.warpPerspective(self.floor_img, M, (W, H), flags=cv2.WARP_INVERSE_MAP | cv2.INTER_LINEAR,
                                   borderMode=cv2.BORDER_CONSTANT, borderValue=self.floor_color)
         top = int(yh) + 1
-        img[:top] = self.background[:top]
+        # the room seen in the car's heading (turning right slides it to the left)
+        cols = (int(round(self.heading * f)) + np.arange(W)) % self.background.shape[1]
+        img[:top] = self.background[:top, cols]
         if cfg.blur > 0:
             img = cv2.GaussianBlur(img, (0, 0), cfg.blur)
         if abs(self.brightness - 1.0) > 1e-3:

@@ -12,6 +12,7 @@ import numpy as np
 
 from src.config import Config
 from src.control.controller import Command, Controller
+from src.vision.gyro import CameraGyro
 from src.vision.lane_detector import LaneDetector, LaneResult
 from src.vision.overlay import draw_overlay
 
@@ -30,10 +31,12 @@ class Pipeline:
         self.cfg = cfg
         self.detector = LaneDetector(cfg.vision)
         self.controller = Controller(cfg.control)
+        self.gyro = CameraGyro(cfg.vision.focal)
 
     def reset(self) -> None:
         self.detector.reset()
         self.controller.reset()
+        self.gyro.reset()
 
     def step(self, image: np.ndarray, dt: float, fps: float | None = None, extra: str | None = None,
              show_lines: bool = False, override: Command | None = None) -> StepResult:
@@ -41,7 +44,8 @@ class Pipeline:
         the algorithm still runs, so `suggested` shows what it would have done."""
         t0 = time.perf_counter()
         lane = self.detector.detect(image)
-        suggested = self.controller.update(lane, dt)
+        turned = self.gyro.update(image)  # degrees since the last frame, from the background
+        suggested = self.controller.update(lane, dt, turned)
         cmd = override if override is not None else suggested
         if override is not None and cmd.target is None:
             cmd.target = suggested.target

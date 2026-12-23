@@ -49,7 +49,7 @@ class Controller:
         self._prev_angle = 0.0
         self._lost_time = 0.0
         self._last_side = 1.0  # +1 = the line was last seen to the right
-        self._turn = None  # committed corner: [side, seconds in it, frames the exit looked clear]
+        self._turn = None  # committed corner: [side, s in it, frames exit looked clear, deg turned, deg before it may end]
         self._sharp = 0  # frames in a row the line asked for a sharp turn (+ right, - left)
 
     def reset(self) -> None:
@@ -88,10 +88,12 @@ class Controller:
         self.cfg.min_speed = base_min * k
         self.cfg.speed_per_wheel = base_slope * k
 
-    def update(self, lane: LaneResult, dt: float) -> Command:
+    def update(self, lane: LaneResult, dt: float, turned: float | None = None) -> Command:
+        """`turned`: degrees the car turned since the last frame (+ = right), from the camera gyro;
+        None = unknown (then a committed corner ends only by the line or by corner_hold_max)."""
         cfg = self.cfg
         if self._turn is not None:
-            cmd = self._keep_turning(lane, dt)
+            cmd = self._keep_turning(lane, dt, turned)
             if cmd is not None:
                 return cmd
         if not lane.found:
@@ -137,14 +139,31 @@ class Controller:
             offset = side_now * cfg.max_wheel_offset
             note = f"SHARP {'RIGHT' if side_now > 0 else 'LEFT'}"
             if cfg.sharp_commit:
-                self._turn = [float(side_now), 0.0, 0]
-        if corner is not None:
+                self._turn = [float(side_now), 0.0, 0, 0.0, 0.0]
+        hp = self._hairpin_ahead(lane.path_ground) if cfg.hairpin_deg > 0 else None
+        if hp is not None:
+            hp_dist, hp_side, hp_total = hp
+            if offset * hp_side < 0:
+                # don't steer to the outside before a hairpin (car 2026-12-21: 24 % left for 3 s before a
+                # right hairpin, following the dashed line, pushed the car out to the board edge)
+                offset = 0.0
+            note = f"HAIRPIN {'RIGHT' if hp_side > 0 else 'LEFT'} {abs(hp_total):.0f} deg AHEAD {hp_dist:.1f} h"
+            if hp_dist <= cfg.corner_turn_in * self._turn_radius(hp_side):
+                # full lock, committed: at that entry full lock flip-flopped 100 % <-> 26 % for 2.3 s because
+                # the corner look-ahead changed its mind from frame to frame
+                offset = hp_side * cfg.max_wheel_offset
+                note = f"HAIRPIN {'RIGHT' if hp_side > 0 else 'LEFT'} {abs(hp_total):.0f} deg"
+                # it may end only after turning part of the bend (gyro): at the start of a hairpin the first
+                # stretch of the U looks like a straight line ahead (car: ended after 1.3 s, 3 deg)
+                self._turn = [hp_side, 0.0, 0, 0.0, cfg.hairpin_min_turn * abs(hp_total)]
+                corner = None
+        if corner is not None and hp is None:
             dist, side, turn = corner
             if dist <= cfg.corner_turn_in * self._turn_radius(side):  # turn in now, at full lock
                 offset = side * cfg.max_wheel_offset
                 note = f"CORNER {'RIGHT' if side > 0 else 'LEFT'} {turn:.0f} deg"
                 if cfg.corner_commit:  # and keep turning until the line ahead is straight again
-                    self._turn = [side, 0.0, 0]
+                    self._turn = [side, 0.0, 0, 0.0, 0.0]
             else:
                 note = f"CORNER AHEAD {dist:.1f} h"
         wheel = STRAIGHT + offset
@@ -156,19 +175,26 @@ class Controller:
             speed = min(speed, cfg.min_speed)
         return Command(wheel=round(wheel, 1), speed=round(speed, 1), target=target, angle_deg=angle, note=note)
 
-    def _keep_turning(self, lane: LaneResult, dt: float) -> Command | None:
+    def _keep_turning(self, lane: LaneResult, dt: float, turned: float | None = None) -> Command | None:
         """Inside a committed corner: full lock until the line ahead looks like a straight road again.
 
         Car tests on the pink board: a hairpin needs ~7 s of full lock (manual drive), but the line
         ahead is hard to see in the middle of the turn (other roads, board edge, nothing), so following
-        it frame by frame let go of the turn after 1-3 s. Returns None when the corner is over."""
+        it frame by frame let go of the turn after 1-3 s. Returns None when the corner is over.
+
+        It ends when the line ahead is straight again, or when the car has turned corner_max_turn
+        degrees (camera gyro), or as a last resort after corner_hold_max seconds. (A 10 s limit cut
+        three hairpins short: at 18 % a hairpin takes ~14 s, car tests 2026-12-15.)"""
         cfg = self.cfg
         side = self._turn[0]
         self._turn[1] += dt
-        if self._turn[1] > cfg.corner_hold_max:
+        if turned is not None:
+            self._turn[3] += side * turned  # degrees turned toward the corner
+        if self._turn[1] > cfg.corner_hold_max or self._turn[3] >= cfg.corner_max_turn:
             self._turn = None
             return None
-        if lane.found and self._turn[1] >= cfg.corner_hold_min and self._exit_clear(lane, side):
+        if (lane.found and self._turn[1] >= cfg.corner_hold_min and self._turn[3] >= self._turn[4]
+                and self._exit_clear(lane, side)):
             self._turn[2] += 1
             if self._turn[2] >= cfg.corner_exit_frames:
                 self._turn = None
@@ -178,7 +204,7 @@ class Controller:
         self._last_side = side
         speed = max(cfg.corner_speed * cfg.max_speed, cfg.min_speed)
         return Command(wheel=STRAIGHT + side * cfg.max_wheel_offset, speed=round(speed, 1),
-                       note=f"TURNING {'RIGHT' if side > 0 else 'LEFT'} {self._turn[1]:3.1f}s")
+                       note=f"TURNING {'RIGHT' if side > 0 else 'LEFT'} {self._turn[3]:3.0f} deg {self._turn[1]:3.1f}s")
 
     def _exit_clear(self, lane: LaneResult, side: float) -> bool:
         """The line ahead runs roughly straight ahead, close to the car, with no further bend to the
@@ -204,6 +230,29 @@ class Controller:
         strength = cfg.steer_strength_right if side > 0 else cfg.steer_strength_left
         angle = math.radians(max(1.0, cfg.max_steer_deg * strength))
         return cfg.wheelbase / math.tan(angle)
+
+    def _hairpin_ahead(self, path) -> tuple[float, float, float] | None:
+        """(distance to where the bend starts, +1 right / -1 left, total bend in deg) if the whole line in
+        view bends by at least hairpin_deg; else None. The whole visible line is used: before a pink-board
+        hairpin the camera sees all of the U (~150 deg), ~3 s before the car gets there."""
+        pts = np.asarray(path, float)
+        if len(pts) < 3:
+            return None
+        seg = np.diff(pts, axis=0)
+        length = np.hypot(seg[:, 0], seg[:, 1])
+        keep = length > 1e-6
+        seg, length = seg[keep], length[keep]
+        if len(seg) < 2:
+            return None
+        heading = np.degrees(np.unwrap(np.arctan2(seg[:, 0], seg[:, 1])))
+        d = heading - heading[0]
+        k = int(np.argmax(np.abs(d)))
+        total = float(d[k])
+        if abs(total) < self.cfg.hairpin_deg:
+            return None
+        s = np.concatenate([[0.0], np.cumsum(length)[:-1]]) + float(np.hypot(*pts[0]))
+        start = np.nonzero(np.abs(d) >= 15.0)[0]
+        return float(s[start[0]]) if len(start) else float(s[k]), float(np.sign(total)), total
 
     def _corner_ahead(self, path) -> tuple[float, float, float] | None:
         """(distance to where the turn starts, +1 right / -1 left, angle in deg) if the line ahead

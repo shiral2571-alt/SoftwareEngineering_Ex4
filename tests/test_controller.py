@@ -1,5 +1,7 @@
 """Controller (SRS FR-11 .. FR-13, NFR-5)."""
 
+import math
+
 import numpy as np
 import pytest
 
@@ -208,3 +210,32 @@ def test_one_sharp_frame_is_not_enough():
     c = Controller(ControlConfig(sharp_from=30.0, sharp_frames=4))
     c.update(lane_to(3.5, z=3.0), 0.04)
     assert c.update(lane_to(0.0), 0.04).wheel == pytest.approx(STRAIGHT, abs=3)
+
+
+def hairpin_lane(side=1.0, straight=4.0, radius=1.0, x0=-1.0):
+    """The line starts x0 h to the side, runs straight for `straight` h, then a 180 deg U-turn to `side`."""
+    pts = [(x0, z) for z in np.arange(2.0, 2.0 + straight, 0.5)]
+    z_end = pts[-1][1]
+    for a in np.linspace(0.2, math.pi, 10):
+        pts.append((x0 + side * radius * (1 - math.cos(a)), z_end + radius * math.sin(a)))
+    return LaneResult(path=[], path_ground=pts, mode=DASHED, confidence=1, surface="board",
+                      origin=(240, 270), frame_size=(480, 270), roi_top_y=150, camera=(240, 135, 288))
+
+
+def test_no_steering_to_the_outside_before_a_hairpin():
+    """Car 2026-12-21: following the dashed line 1.3 h to the left pushed it out before a right hairpin."""
+    far = Controller(ControlConfig()).update(hairpin_lane(1.0, straight=6.0, x0=-1.3), 0.04)
+    assert "HAIRPIN RIGHT" in far.note and far.wheel >= 50.0
+    assert Controller(ControlConfig(hairpin_deg=0)).update(hairpin_lane(1.0, straight=6.0, x0=-1.3), 0.04).wheel < 50
+
+
+def test_hairpin_full_lock_is_committed_until_part_of_it_is_turned():
+    c = Controller(ControlConfig())
+    assert c.update(hairpin_lane(1.0, straight=1.0, x0=0.0), 0.04).wheel == 100
+    straight_ahead = lane_to(0.0)  # the first stretch of the U looks straight: must not end the turn yet
+    for _ in range(10):
+        assert c.update(straight_ahead, 0.04, turned=1.0).wheel == 100
+    for _ in range(80):  # 80 more deg: now more than half of the ~180 deg bend is turned
+        c.update(lost_lane(), 0.04, turned=1.0)
+    notes = [c.update(straight_ahead, 0.04, turned=0.0).note for _ in range(4)]
+    assert "TURNING" not in notes[-1]
