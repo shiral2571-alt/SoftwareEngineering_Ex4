@@ -308,9 +308,9 @@ def test_hairpin_plan_counts_down_and_turns_in_at_full_lock_even_without_a_line(
 
 
 def test_planned_turn_is_not_released_by_the_edge_fallback_only_by_real_dashes():
-    c = Controller(ControlConfig(plan_hairpins=True, plan_min_turn=10.0, corner_exit_frames=2, plan_turn_in=2.0))
-    for _ in range(30):  # latch, approach, turn in
-        if "TURN IN" in c.update(u_lane(dist=0.5), 0.04).note:
+    c = Controller(ControlConfig(plan_hairpins=True, plan_min_turn=10.0, corner_exit_frames=2, plan_turn_in=4.0))
+    for _ in range(30):  # latch, approach, turn in (bend seen ~82 deg, well above plan_detect_deg on any machine)
+        if "TURN IN" in c.update(u_lane(dist=3.0), 0.04).note:
             break
     assert c._turn is not None
     for _ in range(10):  # turned enough, the line ahead looks straight but it is the edge fallback

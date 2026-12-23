@@ -118,6 +118,12 @@ after the session. Say clearly what was not simulated.
 track (no hairpins; likely ~the race track): drives it well at limit 50 % (~3.6 laps/min by camera gyro, run
 `recordings/20261223-151018_car`), ignores the faint pencil lines. Priority now = make this reliable and submit
 (merge PRs #18 -> #19 into main, README/results/conclusions, recordings + CSV, demo video), not hairpins.
+**Not reliable yet (all easy-track drives of 2026-12-23, details in docs/results.md):** 5 drive segments: 50 % clean
+60 s; 50 % off the board after ~1 lap (12 s); 40 % ~2 laps, then off the board (38 s); 30 % off the board twice (~0.6 lap).
+Both 30 % failures = the old hairpin rule fired on a phantom bend in EDGES mode ("HAIRPIN LEFT 100/110 deg") and
+committed full lock left. It committed only those two times on this track, both wrong. **Open proposal, waiting for the
+team's OK: `[control] hairpin_deg = 0` for the race track** (replay: both false turns gone). The 50 % failure = SHARP LEFT
+committed on a frozen HOLD line (the 4 "sharp" frames included old data): candidate = do not count HOLD frames.
 The hairpin notes below stay for later.
 Active branch: `fix/video-latency` (PR #19, on top of PR #18 `fix/turn-by-angle`; PR #17 = not recommended).
 Car drives 2026-12-22 (limit 30 %, ffmpeg video 225 ms): 90 deg corners and S-bends mostly OK; **the pink-board
@@ -132,7 +138,8 @@ hairpins fail**. Diagnosis from recordings `20261222-210038_car`, `20261222-2156
    enters from the OUTSIDE at the right point (user, by hand: needs a planned, wide entry).
 Tried and reverted (sim): exit only when the line is within 15 deg (course/square 0/6); bends measured from the
 car's heading (steered the wrong way); wide aim from the current corner detector (rarely active).
-**Built 2026-12-23 (`[control] plan_hairpins`, OFF by default; not yet driven):** latched hairpin manoeuvre (matches the friend's blueprint, docs/blueprint_notes.md):
+**Built 2026-12-23 (`[control] plan_hairpins`, OFF by default; `run_car.py --hairpins`):** driven once (30 %, hard track): held full lock
+too long on 90 deg corners; fixed after that drive (min turn 15, cancel rule), **the fixed version is not driven yet**. It is a latched hairpin manoeuvre (matches the friend's blueprint, docs/blueprint_notes.md):
 detect a big bend early (look up to ~10 h, vote over several frames so it does not flicker) -> latch
 {side, distance} and count the distance down with speed x time -> APPROACH on the outside (~0.3 road width,
 only if the outer border is visible) -> turn-in at full lock at the bend start -> HOLD full lock (also when the
@@ -154,7 +161,7 @@ Test it by replaying the two drives above, then on the car. Also measure L/R ful
   Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
 - [~] Stage 7 – real car: drives the race-like track autonomously at limit 50 %, ~3.6 laps/min (2026-12-23,
   one 60 s run); video delay 225 ms (ffmpeg). Conclusions in docs/results.md. Still: more runs on the race
-  track (one run is not proof), choose race speed, recorded demo, merge PRs #18 -> #19 into main, submit Sunday.
+  track (2026-12-23: 1 clean 60 s run, 4 segments left the board, see NEXT), choose race speed, recorded demo, merge PRs #18 -> #19 into main, submit Sunday.
 
 Decisions so far:
 - Python >= 3.11 (uses tomllib). Tests use synthetic frames (tests/synthetic.py), not the videos.

@@ -447,12 +447,25 @@ never fired (only normal corner / sharp-turn rules: 29 right, 13 left). **One ru
 yet** (team decision: no algorithm change until more track runs). Candidate if it repeats: switch the hairpin
 rule off for a track without hairpins (`[control] hairpin_deg = 0`).
 
+### Second easy-track session (2026-12-23, 17:59, `20261223-175946_car`, plan off)
+
+| Segment | Limit | Until it failed | Laps (gyro estimate) | What happened |
+|---|---|---|---|---|
+| 13.9-28.2 s | 50 % | ~12 s | ~1.0 | after a right turn the line went HOLD (frozen); SHARP LEFT committed on it, full lock left, off the board |
+| 37.0-63.9 s | 30 % | ~24 s | ~0.6 | phantom bend in EDGES mode, "HAIRPIN LEFT 110 deg", full lock left, off the board |
+| 81.6-123.8 s | 40 % | ~38 s | ~2.0 (~3.1/min) | ran wide off the board edge in a right turn, then stood still |
+
+So the hairpin rule failure of run 1 above **repeated**: the same false "HAIRPIN LEFT" at 30 % in both sessions, and
+these were the only two times that rule committed a turn on the easy track. In exact replay with
+`hairpin_deg = 0` both false turns disappear (wheel stays ~62-73 % right, following the dashes); what the car does after that needs
+a drive. Over both sessions: 1 clean 60 s run, 4 segments that left the board. Not reliable enough yet.
+
 ## Conclusions (so far, 2026-12-23)
 
 - **What works:** the same pipeline (bird's-eye lane detector -> pure pursuit with corner rules -> UDP) runs on
   recorded videos, in the simulator and on the real car, at 7-9 ms per frame. On the race-like track the car
   drives autonomously at a 50 % limit, ~3-4 laps per minute, which meets the pass criterion (one lap < 60 s)
-  and the team goal.
+  and the team goal. It is not reliable yet: one of two 50 % runs left the board after ~1 lap.
 - **What mattered most on the real car** (each found from recordings, not from the simulator):
   1. camera model per car (horizon, focal) - without it the line was not found at all;
   2. throttle minimum and steering dead zone per car - otherwise "the steering does not work";
@@ -468,7 +481,7 @@ rule off for a track without hairpins (`[control] hairpin_deg = 0`).
 - **Process lesson:** one run is not evidence; compare against a baseline, change one thing at a time, and
   record every run (original + overlay + CSV + overhead phone video).
 
-### Planned hairpin manoeuvre (2026-12-23, evening) - built, not yet driven
+### Planned hairpin manoeuvre (2026-12-23, evening)
 
 `[control] plan_hairpins = true` (off by default: the race track has no hairpins). The big bend must be seen in
 4 of 7 frames (no flicker) -> the plan is latched and its distance counted down (speed x time, so it works

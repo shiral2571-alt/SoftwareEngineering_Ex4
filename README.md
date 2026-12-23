@@ -5,7 +5,7 @@ around a track: **no human in the loop**. Our computer watches the camera feed, 
 and sends steering and speed commands in real time.
 
 > Status (2026-12-23): the real car drives the race-like track autonomously at a 50 % speed limit, ~3-4 laps
-> per minute ([docs/results.md](docs/results.md#race-track-2026-12-23-the-car-drives-it)). Tight hairpins
+> per minute ([docs/results.md](docs/results.md#race-track-2026-12-23-the-car-drives-it)). Not every run is clean yet. Tight hairpins
 > (an older board) still fail. Live checklist: [CLAUDE.md](CLAUDE.md#status--decisions).
 
 ## The problem
