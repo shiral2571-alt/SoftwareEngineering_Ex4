@@ -27,14 +27,14 @@ scarce (shared cars, batteries, track availability) and mistakes on the car can 
 
 ### Level 1: unit and integration tests (automatic)
 
-Run: `python -m pytest` (about 15 s, 131 tests). No car, no video files, no network needed: test inputs
+Run: `python -m pytest` (about 15 s, 133 tests). No car, no video files, no network needed: test inputs
 are generated (`tests/synthetic.py` draws FPV road frames with the same camera model as the
 detector; the car is replaced by a local UDP listener; video files are written on the fly).
 
 | File | Tests | What is checked | SRS |
 |---|---|---|---|
 | `test_lane_detector.py` | 13 | finds the dashed line on board and mat, shifted, curved; **does not follow a solid line** next to the car; same result at any resolution; edge fallback; hold → lost; image/floor paths agree | FR-7..FR-10, FR-8a, FR-8b |
-| `test_controller.py` | 31 | straight line → wheel 50 %; right/left symmetric; slower in turns; output always in range; lost line → back up straight → stop; speed limit = real top speed; steering dead zone; corner look-ahead and **geometric turn-in** (waits while the line is off to the other side); sharp-turn and **in-the-bend** full lock; committed turn holds through a lost line and ends when the line is straight / after the angle turned; hairpin entry; **planned hairpin**: off by default, latches only after a vote, approaches on the outside, turns in without a line, released only by real dashes | FR-11..FR-13, NFR-5 |
+| `test_controller.py` | 33 | straight line → wheel 50 %; right/left symmetric; slower in turns; output always in range; lost line → back up straight → stop; speed limit = real top speed; steering dead zone; corner look-ahead and **geometric turn-in** (waits while the line is off to the other side); sharp-turn and **in-the-bend** full lock; committed turn holds through a lost line and ends when the line is straight / after the angle turned; hairpin entry; **planned hairpin**: off by default, latches only after a vote, approaches on the outside, turns in without a line, released only by real dashes | FR-11..FR-13, NFR-5 |
 | `test_overlay.py` | 6 | yellow line drawn on the middle line; Wheel/Speed HUD changes with the command; black / white / tiny / noise frames do not crash | FR-15, FR-16, NFR-6 |
 | `test_recorder.py` | 2 | CSV columns exactly `time,frame,wheel,speed`, one row per frame; videos written; no copy of a recorded input | FR-17, FR-18 |
 | `test_config.py` | 3 | defaults, TOML overrides, typos rejected | FR-14 |

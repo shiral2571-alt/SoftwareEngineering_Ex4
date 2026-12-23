@@ -328,3 +328,21 @@ def test_hairpin_plan_is_dropped_when_the_bend_goes_the_other_way():
     left.path_ground = [(-x, z) for x, z in left.path_ground]
     notes = [c.update(left, 0.04).note for _ in range(8)]
     assert "PLAN U RIGHT" not in notes[-1]
+
+
+def test_hairpin_plan_is_cancelled_at_turn_in_when_the_line_ahead_runs_the_other_way():
+    # car 2026-12-23: it turned in right while the line just ahead pointed 70 deg left
+    c = Controller(ControlConfig(plan_hairpins=True, plan_turn_in=2.0))
+    for _ in range(5):
+        c.update(u_lane(dist=3.0), 0.04)
+    assert c._plan is not None
+    left = lane_to(-5.0, z=2.0)  # line just ahead points ~70 deg left
+    for _ in range(20):
+        cmd = c.update(left, 0.1)
+    assert "PLANNED U RIGHT" not in cmd.note and cmd.wheel < 50
+
+
+def test_the_plan_replaces_the_old_hairpin_rule():
+    # car 2026-12-23: the old rule saw a "180 deg hairpin" in a 90 deg corner and held full lock for 24 s
+    assert "HAIRPIN" in Controller(ControlConfig()).update(hairpin_lane(), 0.04).note
+    assert "HAIRPIN" not in Controller(ControlConfig(plan_hairpins=True)).update(hairpin_lane(), 0.04).note

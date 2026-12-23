@@ -163,7 +163,9 @@ class Controller:
             note = f"SHARP {'RIGHT' if side_now > 0 else 'LEFT'}"
             if cfg.sharp_commit:
                 self._turn = [float(side_now), 0.0, 0, 0.0, 0.0]
-        hp = self._hairpin_ahead(lane.path_ground) if cfg.hairpin_deg > 0 else None
+        # with the planned manoeuvre on, it replaces the hairpin rule (car 2026-12-23: that rule saw a "180 deg
+        # hairpin" in a 90 deg corner and held full lock for 24 s)
+        hp = self._hairpin_ahead(lane.path_ground) if cfg.hairpin_deg > 0 and not cfg.plan_hairpins else None
         if hp is not None:
             hp_dist, hp_side, hp_total = hp
             if offset * hp_side < 0:
@@ -290,6 +292,13 @@ class Controller:
         plan = self._plan
         side = plan["side"]
         name = "RIGHT" if side > 0 else "LEFT"
+        near = self._near_heading(lane.path_ground) if lane.found else None
+        if plan["dist"] <= cfg.plan_turn_in and near is not None and near * side < -cfg.plan_cancel_deg:
+            # the line right in front of the car runs the other way: the plan is out of date, don't turn in
+            # (car 2026-12-23: it turned in right while the line ahead pointed 70 deg left)
+            self._plan = None
+            self._votes = []
+            return None
         if plan["dist"] <= cfg.plan_turn_in:
             # turn in now and hold it: full lock until most of a U-turn (gyro) and a straight dashed line ahead
             self._turn = [float(side), 0.0, 0, 0.0, cfg.plan_min_turn, True]

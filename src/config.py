@@ -141,9 +141,11 @@ class ControlConfig:
     plan_speed_full: float = 14.0  # h/s at speed 100 % (car: 60 cm in 1.76 s at 60 %) - counts the distance down
     plan_wide: float = 0.8  # h: approach this far on the outside of the line
     plan_turn_in: float = 1.0  # h: full lock when the bend is this close (~ distance driven during the delay)
-    plan_min_turn: float = 45.0  # gyro deg (reads ~75 % of real, so ~60 deg) before the planned turn may end...
+    plan_min_turn: float = 15.0  # gyro deg (reads ~75 % of real, so ~20 deg) before the planned turn may end...
+    # (car 2026-12-23: with 45 a 90 deg corner was held to ~225 deg: the dashes ran straight after ~27 deg already)
     plan_exit_deg: float = 20.0  # ...and then only when REAL dashes (not the edge fallback) run this straight ahead
     # (a 90 deg corner then ends after ~90 deg, a U-turn goes on: it used to end on a false "straight" edge line)
+    plan_cancel_deg: float = 30.0  # at turn-in, the line just ahead points this far the OTHER way -> drop the plan
     plan_timeout: float = 4.0  # s without seeing the bend again -> drop the plan
     corner_exit_offset: float = 2.0
     corner_exit_frames: int = 2

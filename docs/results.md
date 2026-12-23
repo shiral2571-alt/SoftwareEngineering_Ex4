@@ -477,3 +477,14 @@ least ~60 deg turned AND real dashes (not the edge fallback) run straight ahead.
 the plan latches 2-4 s before each hairpin, turn-in ~1 s earlier than before. The visible angle does not tell
 a U from a 90 deg corner (both 60-99 deg seen), so the plan also acts on ordinary sharp bends; their hold then
 ends on the straight dashes. Only a car test on the hard board can say if it works (replay is open-loop).
+
+### First drives with the plan (2026-12-23, 17:56-18:00, hard track = rounded rectangle, 90 deg corners)
+
+`20261223-175629_car` (plan on, 30 %): the plan acted on ordinary 90 deg corners and held full lock far too
+long (one corner 170 gyro deg, ~225 deg real): "real dashes straight ahead" showed up after ~27 deg, but the
+minimum turn (45 gyro deg) did not allow the exit yet, later the dashes were gone. Once it turned in right
+while the line just ahead pointed 70 deg left. `20261223-175805_car` (plan off, 40 %): the old hairpin rule
+saw a "180 deg hairpin" in a corner and held full lock for 24 s. Changes: planned turn may end after ~20 deg
+when real dashes run straight; the plan replaces the old hairpin rule; turn-in is cancelled when the line
+just ahead runs the other way. Replay can only check the first decision of each turn (open loop) - to verify
+on the car (`run_car.py --hairpins`).
