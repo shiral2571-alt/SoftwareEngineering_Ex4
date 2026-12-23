@@ -225,3 +225,54 @@ def test_car_file_switches_the_planner_on(tmp_path):
     profile.apply_profile(k, "WL_FPV_CAR_1", tmp_path)
     assert k.control.planner and k.control.turn_radius_left == 5.0 and k.control.gyro_scale == 1.2
     assert k.control.turn_radius_right == Config().control.turn_radius_right  # not measured: default
+
+
+def hairpin_exit(side=1.0, radius=2.7):
+    """Middle line of a U-turn seen from inside it: the bend goes on around the car, then runs straight back."""
+    a = np.radians(np.arange(0, 120, 4))  # the car has turned about a third of the way
+    bend = np.stack([side * radius * (1 - np.cos(a)), 1.0 + radius * np.sin(a)], axis=1)
+    t = a[-1]
+    way = np.array([side * math.sin(t), math.cos(t)])
+    return np.vstack([bend, [bend[-1] + way * s for s in np.arange(0.2, 7.0, 0.2)]])
+
+
+@pytest.mark.parametrize("side", [1.0, -1.0])
+def test_solid_line_ahead_of_the_memory_continues_it_out_of_a_hairpin(side):
+    """Hairpin board: the outer line is seen again beyond the end of the memory. Before, it was ignored, the memory
+    ran out and the car took the neighbouring road."""
+    c = cfg()
+    middle = hairpin_exit(side)
+    d = np.gradient(middle, axis=0)
+    d /= np.hypot(*d.T)[:, None]
+    outer = middle - side * c.road_half_width * np.stack([d[:, 1], -d[:, 0]], axis=1)
+    known, exit_line = middle[:20], outer[34:]  # a gap of ~2.5 h between what is remembered and what is seen
+    for gap, longer in ((0.0, False), (c.memory_gap, True)):
+        con = Controller(cfg(memory_gap=gap))
+        con.update(lane(known), DT, 0.0)
+        before = con.planner.path[-1].copy()
+        con.update(lane([], LOST, solids=[exit_line]), DT, 0.0)
+        p = con.planner.path
+        assert (float(np.hypot(*(p[-1] - before))) > 3.0) == longer
+        if longer:
+            floor = p[p[:, 1] > 1.5] - [0.0, c.axle_to_camera]
+            assert max(np.min(np.hypot(*(middle - q).T)) for q in floor) < 1.0
+
+
+def test_a_solid_line_across_the_road_or_of_another_road_does_not_continue_the_memory():
+    c = cfg()
+    across = [(x, 7.0) for x in np.arange(-3.0, 3.0, 0.2)]
+    other_road = [(5.0, z) for z in np.arange(6.0, 10.0, 0.2)]
+    for solid in (across, other_road):
+        con = Controller(c)
+        con.update(straight(far=4.0), DT, 0.0)
+        con.update(lane([], LOST, solids=[solid]), DT, 0.0)
+        assert con.planner.path[-1, 1] < 6.0
+
+
+def test_only_the_wrong_start_of_a_seen_line_is_cut_off():
+    c = cfg()
+    con = Controller(c)
+    con.update(straight(), DT, 0.0)
+    wrong_start = [(1.8, 1.5), (1.6, 2.0)] + [(0.0, z) for z in np.arange(2.5, 8.0, 0.5)]
+    con.update(lane(wrong_start), DT, 0.0)
+    assert np.abs(con.planner.path[:, 0]).max() < 0.6
