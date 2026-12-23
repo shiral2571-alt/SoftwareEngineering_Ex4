@@ -291,7 +291,7 @@ class DriveSession:
                 # while stopped, the video shows what is really sent (straight, speed 0), not the suggestion
                 res = self.pipe.step(image, dt, fps=fps,
                                      extra=("DRIVING" if armed else "STOPPED") + f"  limit {self.status.speed_limit:.0f}%",
-                                     override=None if armed else Command(wheel=50.0, speed=0.0))
+                                     override=None if armed else Command(wheel=50.0, speed=0.0), moving=armed)
                 cmd = res.command if armed else res.suggested
                 speed = max(-self.status.speed_limit, min(cmd.speed, self.status.speed_limit)) if armed else 0.0
                 wheel = cmd.wheel if armed else 50.0

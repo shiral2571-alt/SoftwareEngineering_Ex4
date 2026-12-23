@@ -501,3 +501,56 @@ saw a "180 deg hairpin" in a corner and held full lock for 24 s. Changes: planne
 when real dashes run straight; the plan replaces the old hairpin rule; turn-in is cancelled when the line
 just ahead runs the other way. Replay can only check the first decision of each turn (open loop) - to verify
 on the car (`run_car.py --hairpins`).
+
+## Turn planner (2026-12-23, night): why the turns were late, and the rebuild
+
+### What the four evening drives showed (`20261223-182710_car` + 4 overhead videos, old rules)
+
+| Board | Limit | Result |
+|---|---|---|
+| easy pink | 40 % | ~3 laps, ~16 s per lap, onto the outer line in the same corner every lap |
+| easy pink | 50 % | off the board after ~14 s: SHARP LEFT locked on a frozen HOLD line (second time that day) |
+| white | 40 % | ~2.5 laps, ~15 s per lap, then lost the line, backed up 3 s and stopped |
+| pink with hairpins | 40 % | circled at the first hairpin |
+
+The overhead videos were lined up with the recording, so the detected line could be laid on the real track.
+**Root causes:** (1) one camera height is ~3.2 cm, not 4 cm: corners looked 6-8 cm farther than they were, so full lock came
+~7 cm late (median of 9 corners); (2) every rule looked at one frame, but a corner is seen only in some frames
+and is then hidden under the camera; (3) the "edges" guess and the frozen "hold" line steered the car.
+
+**The measured car:** full-lock circle radius right ~11.8 cm (3.7 h), left ~17 cm (5.3 h, only two turns measured);
+0.28 s from a command until the camera shows it; ~56 cm/s at Speed 100 %; the camera gyro reads ~0.82 of the real turn.
+
+### The planner (`src/control/planner.py`)
+
+Remember the line and move it with the car -> predict where the car is when the command arrives -> imagine 585
+ways to turn the wheel on the car's real circles -> take the one that stays closest to the line. No corner,
+hairpin or sharp-turn rules. In corners the solid lines correct the remembered line; the dashes on the floor
+also measure the real speed. It takes ~6 ms per frame.
+
+### Simulator with the measured car on the real boards (`benchmark_car.py`)
+
+With the old rules this simulator fails like the real car did (easy board: runs wide at 40 %, off the board at 50 %).
+A run is 60 s for the planner, 30 s for the old rules; start points not used while building it:
+
+| Easy board | Turn planner | Old rules |
+|---|---|---|
+| 40 % | 8/8 finished, 5.0 laps/min, 0.1 % of the time outside the road | 4/4, 4.8 laps/min, 4.8 % outside |
+| 50 % | 8/8 finished, 6.3 laps/min, 0.1 % outside | 0/4, 12 % outside |
+| 60 % | 4/4 finished, 7.6 laps/min, 0.2 % outside | - |
+
+- Measurements wrong by 10-25 % (camera height, radius, delay, speed, gyro; `--wrong`): at 50 % 44/44 runs of 14 s finished (these
+  start points were used while building it), at 60 % 30/33 runs of 20 s. Worst cases: wider turning circle and longer delay.
+- Tracks it was not built on (course, oval, square, 4 random; 50 %, 25 s): 14/14 finished; old rules 12/14.
+- **Board with hairpins: still 0/10.** The hairpin is about as tight as the car's circle.
+- With a perfect line instead of the camera: 44/44 and never outside. What limits it is seeing the line, not the planning.
+- Tried and dropped (no gain or worse): extending the line dash by dash (14/44), using the solid lines in every
+  frame (28/44), cutting "hooks" off the remembered line (8/44), slowing down when little of the line is known (34-37/44; 38/44 without).
+
+### Check on the real drives (the planner reads the recording, it does not steer it)
+
+Remembered line vs the real track on the overhead videos, up to 9 h (~29 cm) ahead: median error 0.9-1.5 cm on the easy board at 40 %
+and 1.0-1.7 cm at 50 % (90 %: at most 4.8 cm). The camera's line alone, in frames without dashes: 2.6-4.8 cm. On the hairpin board the
+median is 1.3-1.6 cm, but 10 % of the points are 6-10 cm off. The speed it measures from the dashes is 0.98-1.03 of the expected one.
+
+**Not driven on the real car yet.** A recording cannot show how the car reacts to the new commands.

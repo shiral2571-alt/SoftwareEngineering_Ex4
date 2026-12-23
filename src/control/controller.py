@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from src.config import ControlConfig
+from src.control.planner import TurnPlanner
 from src.vision.lane_detector import LaneResult
 
 STRAIGHT = 50.0
@@ -44,6 +45,7 @@ def target_point(path: list[tuple[float, float]], origin: tuple[float, float], d
 class Controller:
     def __init__(self, cfg: ControlConfig):
         self.cfg = cfg
+        self.planner = TurnPlanner(cfg)
         # the speed profile as configured, so a new speed limit can scale it (set_speed_limit)
         self._base = (cfg.max_speed, cfg.min_speed, cfg.speed_per_wheel)
         self._prev_angle = 0.0
@@ -56,6 +58,7 @@ class Controller:
         self._last_speed = 0.0  # last commanded speed %, to count the plan's distance down
 
     def reset(self) -> None:
+        self.planner.reset()
         self._plan = None
         self._votes = []
         self._last_speed = 0.0
@@ -97,9 +100,28 @@ class Controller:
     def update(self, lane: LaneResult, dt: float, turned: float | None = None) -> Command:
         """`turned`: degrees the car turned since the last frame (+ = right), from the camera gyro;
         None = unknown (then a committed corner ends only by the line or by corner_hold_max)."""
-        cmd = self._update(lane, dt, turned)
+        cmd = self._plan_drive(lane, dt, turned) if self.cfg.planner else self._update(lane, dt, turned)
+        if self.cfg.planner:
+            self.planner.sent(cmd.wheel, cmd.speed)
         self._last_speed = cmd.speed
         return cmd
+
+    def _plan_drive(self, lane: LaneResult, dt: float, turned: float | None) -> Command:
+        cfg = self.cfg
+        plan = self.planner.update(lane, dt, turned)
+        if plan is None:  # nothing seen and nothing remembered
+            self._lost_time += dt
+            return self._reverse_to_find_line()
+        self._lost_time = 0.0
+        wheel, busy, (tx, tz) = plan
+        if abs(wheel - STRAIGHT) > 2.0:
+            self._last_side = 1.0 if wheel > STRAIGHT else -1.0
+        speed = cfg.max_speed * (1.0 - (1.0 - cfg.plan_turn_speed) * busy)
+        note = f"PLAN {'RIGHT' if wheel > STRAIGHT else 'LEFT'}" if busy > 0.5 else ""
+        if lane.mode != "dashed":
+            note = (note + " (memory)").strip()
+        return Command(wheel=round(wheel, 1), speed=round(speed, 1), target=lane.to_image((tx, tz)) if tz > 0.5 else None,
+                       angle_deg=math.degrees(math.atan2(tx, max(tz, 1e-6))), note=note)
 
     def _update(self, lane: LaneResult, dt: float, turned: float | None = None) -> Command:
         cfg = self.cfg

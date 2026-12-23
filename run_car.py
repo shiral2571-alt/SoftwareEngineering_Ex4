@@ -50,14 +50,19 @@ def main() -> None:
     ap.add_argument("--no-record", action="store_true")
     ap.add_argument("--car", help="car name (its WiFi name); default: the WiFi the laptop is connected to")
     ap.add_argument("--hairpins", action="store_true",
-                    help="planned hairpin manoeuvre on (for a board with hairpins; [control] plan_hairpins)")
+                    help="planned hairpin manoeuvre on (for a board with hairpins; [control] plan_hairpins); "
+                         "uses the old rules")
+    ap.add_argument("--old-rules", action="store_true",
+                    help="steer with the old corner rules instead of the turn planner (to compare on the track)")
     args = ap.parse_args()
     cfg = load_config(args.config)
-    if args.hairpins:
-        cfg.control.plan_hairpins = True
     car_name = args.car if args.video else choose_car(args.car)
     profile = apply_profile(cfg, car_name)  # this car's calibration: cars/<wifi>.toml
     print(describe(car_name, profile))
+    cfg.control.plan_hairpins = cfg.control.plan_hairpins or args.hairpins
+    if args.old_rules or args.hairpins:
+        cfg.control.planner = False
+    print("Steering: " + ("turn planner" if cfg.control.planner else "old corner rules"))
     car = cfg.car
     if args.video:
         car.ip, car.control_port = "127.0.0.1", 23458
@@ -102,7 +107,8 @@ def main() -> None:
                 res = pipe.step(f.image, dt, fps=src.fps,
                                 extra=f"{state}  t={driving_time:4.1f}s  limit {limit:.0f}% (+/-)",
                                 show_lines=show_lines,
-                                override=driver.command(dt, keys, limit) if manual else None)
+                                override=driver.command(dt, keys, limit) if manual else None,
+                                moving=link.armed)
                 reverse_ok = manual or res.command.allow_reverse  # autonomous: only the lost-line recovery
                 link.set(res.command.wheel, res.command.speed, allow_reverse=reverse_ok)
                 speed = max(-limit, min(res.command.speed, limit))

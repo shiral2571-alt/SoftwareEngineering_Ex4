@@ -4,9 +4,9 @@ Software Engineering course, Ex4. A small RC car with a WiFi camera on its roof 
 around a track: **no human in the loop**. Our computer watches the camera feed, finds the lane,
 and sends steering and speed commands in real time.
 
-> Status (2026-12-23): the real car drives the race-like track autonomously at a 50 % speed limit, ~3-4 laps
-> per minute ([docs/results.md](docs/results.md#race-track-2026-12-23-the-car-drives-it)). Not every run is clean yet. Tight hairpins
-> (an older board) still fail. Live checklist: [CLAUDE.md](CLAUDE.md#status--decisions).
+> Status (2026-12-23): the real car drives the race-like track autonomously, ~3-4 laps per minute, but not every run is clean.
+> A new turn planner drives it cleanly in a simulator built from our car's measurements; it is not tested on the car yet
+> ([docs/results.md](docs/results.md)). Tight hairpins still fail. Live checklist: [CLAUDE.md](CLAUDE.md#status--decisions).
 
 ## The problem
 
@@ -100,13 +100,14 @@ docs/        SRS, simulator review, testing strategy, results + conclusions, blu
 src/vision/  middle-line detection, overlay drawing
 src/core/    frame sources, pipeline (one loop step), recorder (videos + CSV)
 src/config.py  all parameters with defaults; config.toml overrides them
-src/control/ lane position -> wheel/speed controller
+src/control/ lane position -> wheel/speed: planner.py (turn planner), controller.py (older rules, lost line)
 src/sim/     simulator: tracks (track.py), car + FPV camera + scoring (simulator.py)
 src/car/     real car: protocol.py (UDP packets), video.py (newest-frame video, OpenCV or ffmpeg), link.py (safe sender),
              profile.py (per-car calibration file chosen by the car's WiFi)
 src/vision/gyro.py  camera "gyro": how far the car turned, from the background shift
 cars/        one calibration file per car (commit them)
 check_car.py, run_car.py, calibrate_camera.py   real car: checks, autonomous driving, camera calibration
+benchmark_car.py   our measured car on the real boards in the simulator (planner vs --old-rules)
 src/webapp/  phone web app: session.py (control loop: simulator / car / video), server.py (page + API)
 tests/       pytest tests
 data/        FPV input videos (download yourself, not committed)
@@ -219,7 +220,8 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
      (works later too, after reconnecting to the internet: the pictures' folder remembers the car).
      Each car's camera sits differently; without this the line is often not found.
    - Commit the new `cars/*.toml` file so your teammate has it too.
-3. `python run_car.py --max-speed 50`: autonomous driving (50 % = our tested race setting, 2026-12-23).
+3. `python run_car.py --max-speed 40`: autonomous driving. A car with `planner = true` in its `cars/*.toml` file uses the
+   turn planner; `--old-rules` drives with the older corner rules, to compare. Try 40 % first, then 50 %.
    **Starts stopped**; `Space` start/stop,
    `+` / `-` raise / lower the top speed by 10 % while driving (it slows down in turns in proportion),
    `Q` stop and quit. `M` = manual: **hold** `W` forward / `S` backward, `A` / `D` steer; release = stop.

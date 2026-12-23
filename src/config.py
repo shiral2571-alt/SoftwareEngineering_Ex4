@@ -147,6 +147,28 @@ class ControlConfig:
     # (a 90 deg corner then ends after ~90 deg, a U-turn goes on: it used to end on a false "straight" edge line)
     plan_cancel_deg: float = 30.0  # at turn-in, the line just ahead points this far the OTHER way -> drop the plan
     plan_timeout: float = 4.0  # s without seeing the bend again -> drop the plan
+    # Turn planner (src/control/planner.py): remembers the line, predicts the car, tries many steering plans.
+    # Replaces the corner / hairpin / sharp-turn rules above. The car values are measured per car (cars/*.toml).
+    planner: bool = False
+    turn_radius_right: float = 3.7  # h, the circle of the rear axle at Wheel 100 % / 0 %
+    turn_radius_left: float = 5.3
+    car_speed_full: float = 17.5  # h/s at Speed 100 %
+    command_delay: float = 0.28  # s from a command until the camera shows its effect
+    axle_to_camera: float = 1.35  # h
+    axle_to_center: float = 0.95  # h
+    gyro_scale: float = 1.0  # real turn / turn read by the camera gyro
+    road_half_width: float = 1.83  # h, middle line to solid line (camera pictures of 2026-12-23: 3.66 h wide)
+    memory_jump: float = 1.0  # h: a line this far from the remembered one is another line...
+    memory_jump_frames: int = 5  # ...unless it is seen this many frames in a row
+    memory_blind: float = 3.0  # h driven past the end of the remembered line before it counts as lost
+    memory_bend: float = 1.5  # h: past the remembered end a bend is assumed to go on this far, fading out
+    plan_length: float = 8.0  # h driven in imagination
+    plan_first: float = 1.0  # h with the first wheel position
+    plan_edge: float = 0.9  # h from the middle line where the car's side reaches the solid line
+    plan_edge_cost: float = 4.0
+    plan_smooth: float = 0.05  # cost of moving the wheel
+    plan_effort: float = 0.01  # cost of turning at all
+    plan_turn_speed: float = 0.83  # x the limit at full lock
     corner_exit_offset: float = 2.0
     corner_exit_frames: int = 2
     # The line alone asks for |wheel - 50| >= sharp_from (%) for sharp_frames frames in a row -> full lock
@@ -227,6 +249,13 @@ class CarConfig:
     steer_strength_right: float = 0.0
     # Steering dead zone of this car: every steering command starts from at least this % (0 = not set).
     steer_min: float = 0.0
+    # This car for the turn planner (src/control/planner.py), measured from an overhead video; 0 = use [control].
+    planner: bool = False  # drive this car with the planner (run_car.py --old-rules switches it off)
+    turn_radius_right: float = 0.0  # h, circle of the rear axle at full lock
+    turn_radius_left: float = 0.0
+    car_speed_full: float = 0.0  # h/s at Speed 100 %
+    command_delay: float = 0.0  # s from a command until the camera shows its effect
+    gyro_scale: float = 0.0  # real turn / turn read by the camera gyro
     # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
     base_packet: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
     steering_byte: int = 9
@@ -301,6 +330,10 @@ def use_car_camera(cfg: Config) -> Config:
         cfg.control.steer_strength_right = cfg.car.steer_strength_right
     if cfg.car.steer_min > 0:
         cfg.control.steer_min = cfg.car.steer_min
+    cfg.control.planner = cfg.control.planner or cfg.car.planner
+    for name in ("turn_radius_right", "turn_radius_left", "car_speed_full", "command_delay", "gyro_scale"):
+        if getattr(cfg.car, name) > 0:
+            setattr(cfg.control, name, getattr(cfg.car, name))
     return cfg
 
 

@@ -10,3 +10,10 @@ steer_min = 10
 video_backend = "ffmpeg"
 rtsp_transport = "tcp"
 video_low_delay = true
+# Turn planner: measured on the overhead videos of 2026-12-23 (1 h = camera height = ~3.2 cm)
+planner = true
+turn_radius_right = 3.7
+turn_radius_left = 5.3
+car_speed_full = 17.5
+command_delay = 0.28
+gyro_scale = 1.22
