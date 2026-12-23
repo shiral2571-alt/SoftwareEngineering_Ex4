@@ -40,7 +40,7 @@ def test_gyro_reads_nothing_when_the_view_does_not_turn():
 
 def test_committed_corner_ends_after_turning_corner_max_turn():
     c = Controller(ControlConfig(corners=True, corner_commit=True, corner_max_turn=180.0, corner_hold_max=60.0))
-    c.update(bend_lane(1.0, straight=1.5), 0.04)
+    c.update(bend_lane(1.0, straight=1.0), 0.04)
     notes = [c.update(lost_lane(), 0.04, turned=10.0).note for _ in range(20)]  # 10 deg per frame
     assert "TURNING" in notes[15] and "TURNING" not in notes[19]
 
@@ -48,6 +48,6 @@ def test_committed_corner_ends_after_turning_corner_max_turn():
 def test_committed_corner_is_not_cut_at_10_seconds_any_more():
     """Car 2026-12-15: at 18 % a hairpin takes ~14 s; the old 10 s limit cut three of them short."""
     c = Controller(ControlConfig(corners=True, corner_commit=True))
-    c.update(bend_lane(1.0, straight=1.5), 0.04)
+    c.update(bend_lane(1.0, straight=1.0), 0.04)
     notes = [c.update(lost_lane(), 0.1, turned=1.0).note for _ in range(140)]  # 14 s, 140 deg
     assert "TURNING" in notes[-1]

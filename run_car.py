@@ -32,9 +32,10 @@ import numpy as np
 from src.car.link import CarLink
 from src.car.video import LatestFrameSource
 from src.car.profile import CAR_FILE, apply_profile, choose_car, describe
-from src.config import load_config
+from src.config import load_config, video_source_args
 from src.control.manual import KeyReader, ManualDriver, key_name
 from src.core.pipeline import Pipeline
+from src.vision.overlay import open_window
 from src.core.recorder import Recorder, new_run_dir
 
 WINDOW = "Car - The Amazing Race (Space = start/stop, Q = quit)"
@@ -48,8 +49,12 @@ def main() -> None:
     ap.add_argument("--out", default="recordings")
     ap.add_argument("--no-record", action="store_true")
     ap.add_argument("--car", help="car name (its WiFi name); default: the WiFi the laptop is connected to")
+    ap.add_argument("--hairpins", action="store_true",
+                    help="planned hairpin manoeuvre on (for a board with hairpins; [control] plan_hairpins)")
     args = ap.parse_args()
     cfg = load_config(args.config)
+    if args.hairpins:
+        cfg.control.plan_hairpins = True
     car_name = args.car if args.video else choose_car(args.car)
     profile = apply_profile(cfg, car_name)  # this car's calibration: cars/<wifi>.toml
     print(describe(car_name, profile))
@@ -59,7 +64,7 @@ def main() -> None:
     limit = args.max_speed if args.max_speed is not None else cfg.control.max_speed
 
     try:
-        src = LatestFrameSource(args.video or car.video_url, open_timeout=5, transport=car.rtsp_transport)
+        src = LatestFrameSource(args.video or car.video_url, open_timeout=5, **video_source_args(car))
     except ConnectionError as e:
         print(f"{e}\nRun `python check_car.py` to find the problem.")
         return
@@ -109,6 +114,8 @@ def main() -> None:
                 if rec:
                     rec.write(f.index, f.time - start_t, f.image, res.overlay, sent_wheel, sent_speed)
 
+                if start_t == f.time:  # first frame: a big, resizable window (the ffmpeg video is only 640 px)
+                    open_window(WINDOW, res.overlay.shape)
                 cv2.imshow(WINDOW, res.overlay)
                 key = cv2.waitKeyEx(1)
                 keys.feed(key)

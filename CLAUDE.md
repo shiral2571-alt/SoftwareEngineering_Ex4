@@ -45,8 +45,8 @@ camera frame → detect lane center → compute steering (wheel) + speed → sen
 
 ## Layout (created; adjust as decisions are made)
 ```
-docs/        SRS, simulator review, testing strategy, results
-src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.py)
+docs/        SRS, simulator review, testing strategy, results + conclusions, blueprint_notes.md
+src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.py), camera gyro (gyro.py)
 src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
 src/config.py  all parameters + defaults; config.toml (repo root) overrides them
 run_video.py   stage 2 entry point: run the pipeline on recorded videos
@@ -59,7 +59,7 @@ run_sim.py     stage 4 entry point: drive in the simulator (--runs N = benchmark
                --manual / M key = keyboard driving via src/control/manual.py; testing only, never in a race)
 src/control/ offset -> wheel/speed controller
 src/sim/     simulator adapter
-src/car/     real car: protocol.py (percent -> UDP bytes), video.py (newest-frame RTSP), link.py (heartbeat, arm, watchdog)
+src/car/     real car: protocol.py (percent -> UDP bytes), video.py (newest-frame video: OpenCV or ffmpeg pipe), link.py (heartbeat, arm, watchdog)
 src/webapp/  session.py (control loop thread + Sim/Car/Video backends), server.py (Flask page, MJPEG, API)
 tests/
 recordings/  race outputs (videos + CSV) – large files not committed
@@ -107,20 +107,61 @@ This file is the shared memory between both machines – keep it current, keep i
   and the requirement-to-test map are in `docs/testing_strategy.md`; keep it updated with new tests.
 - Tests must not need the car, the sample videos or the internet (use `tests/synthetic.py`, fake UDP car).
 
+## Working at the track (rule, 2026-12-22)
+When a teammate is at the track with the car, track time is the scarce resource: **do not run simulator
+benchmarks** (minutes each, and they slow the laptop that drives the car). Do quick, targeted fixes checked by
+replaying the recording (seconds) + `python -m pytest`, let the car test them, and leave sim benchmarks for
+after the session. Say clearly what was not simulated.
+
+## NEXT (handoff for whoever continues - read first)
+**Deadline: submit + race on Sunday 2026-12-27 with this code.** Car drive 2026-12-23 on the new, easier pink
+track (no hairpins; likely ~the race track): drives it well at limit 50 % (~3.6 laps/min by camera gyro, run
+`recordings/20261223-151018_car`), ignores the faint pencil lines. Priority now = make this reliable and submit
+(merge PRs #18 -> #19 into main, README/results/conclusions, recordings + CSV, demo video), not hairpins.
+**Not reliable yet (all easy-track drives of 2026-12-23, details in docs/results.md):** 5 drive segments: 50 % clean
+60 s; 50 % off the board after ~1 lap (12 s); 40 % ~2 laps, then off the board (38 s); 30 % off the board twice (~0.6 lap).
+Both 30 % failures = the old hairpin rule fired on a phantom bend in EDGES mode ("HAIRPIN LEFT 100/110 deg") and
+committed full lock left. It committed only those two times on this track, both wrong. **Open proposal, waiting for the
+team's OK: `[control] hairpin_deg = 0` for the race track** (replay: both false turns gone). The 50 % failure = SHARP LEFT
+committed on a frozen HOLD line (the 4 "sharp" frames included old data): candidate = do not count HOLD frames.
+The hairpin notes below stay for later.
+Active branch: `fix/video-latency` (PR #19, on top of PR #18 `fix/turn-by-angle`; PR #17 = not recommended).
+Car drives 2026-12-22 (limit 30 %, ffmpeg video 225 ms): 90 deg corners and S-bends mostly OK; **the pink-board
+hairpins fail**. Diagnosis from recordings `20261222-210038_car`, `20261222-215650_car` + overhead videos:
+1. The camera sees the hairpin 2-3 s ahead (line bends 60-90 deg at 7-9 h), but corner detection flickers
+   (one frame yes, next no: the bend is beyond corner_preview 6 h, then the line start already points into it),
+   so nothing plans the turn; the car arrives in the middle of the road.
+2. Turn-in is late: ~1 s at wheel 70-80 % inside the bend before full lock.
+3. Full lock is released after ~100 deg on the gyro (~130 deg real; gyro reads ~75 %) because the line ahead
+   "looks straight" (often the EDGES fallback) -> wheel 65 % -> the car runs out wide and misses the dashes.
+4. The car's full-lock circle (~10 cm radius) is about the hairpin's centre-line radius: no margin unless it
+   enters from the OUTSIDE at the right point (user, by hand: needs a planned, wide entry).
+Tried and reverted (sim): exit only when the line is within 15 deg (course/square 0/6); bends measured from the
+car's heading (steered the wrong way); wide aim from the current corner detector (rarely active).
+**Built 2026-12-23 (`[control] plan_hairpins`, OFF by default; `run_car.py --hairpins`):** driven once (30 %, hard track): held full lock
+too long on 90 deg corners; fixed after that drive (min turn 15, cancel rule), **the fixed version is not driven yet**. It is a latched hairpin manoeuvre (matches the friend's blueprint, docs/blueprint_notes.md):
+detect a big bend early (look up to ~10 h, vote over several frames so it does not flicker) -> latch
+{side, distance} and count the distance down with speed x time -> APPROACH on the outside (~0.3 road width,
+only if the outer border is visible) -> turn-in at full lock at the bend start -> HOLD full lock (also when the
+line is lost) until the gyro (scaled /0.75) says ~180 deg or >= 2 real dashes confirm a straight exit -> follow.
+Test it by replaying the two drives above, then on the car. Also measure L/R full-lock circle on the mat.
+
 ## Status & decisions
 - [x] Stage 0 – repo skeleton, `.gitignore`, `requirements.txt`, smoke test.
 - [x] Stage 1 – README (problem & scope), `docs/SRS.md`, `docs/simulator_review.md`.
 - [x] Stage 2 – middle line + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output
   (`run_video.py`; numbers and known weaknesses in `docs/results.md`; mat detection is weaker than board).
-- [ ] Stage 3 – controller (P/PD on lane offset, speed depends on steering).
+- [x] Stage 3 – controller: pure pursuit + corner rules (look-ahead, geometric turn-in, sharp/in-bend full lock,
+  committed turn released by gyro angle), speed depends on steering; lost line -> back up.
 - [x] Stage 4 – simulator (`src/sim/`, `run_sim.py`): same camera model as the detector, bicycle-model car,
   latency, laps/off-track scoring, random tracks. Controller passes 20/20 random board tracks at default speed.
-- [ ] Stage 5 – benchmark / tuning ("training") + testing strategy.
+- [~] Stage 5 – benchmark (`run_sim.py --runs N`), exact replay of car recordings, testing strategy done;
+  automatic tuning (FR-30) not done.
 - [x] Stage 6 – phone web app (`run_web.py`): Start/Stop, speed limit, live MJPEG view, status; records each
   Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
-- [~] Stage 7 – car adapter + check_car.py + run_car.py done (tested with a fake car / video files only).
-  First track session 2026-12-09: manual OK; auto failed (wrong camera model + board seen as mat) -> fixed
-  offline (docs/results.md). Still: verify auto on the car, latency, races, recorded demo, conclusions.
+- [~] Stage 7 – real car: drives the race-like track autonomously at limit 50 %, ~3.6 laps/min (2026-12-23,
+  one 60 s run); video delay 225 ms (ffmpeg). Conclusions in docs/results.md. Still: more runs on the race
+  track (2026-12-23: 1 clean 60 s run, 4 segments left the board, see NEXT), choose race speed, recorded demo, merge PRs #18 -> #19 into main, submit Sunday.
 
 Decisions so far:
 - Python >= 3.11 (uses tomllib). Tests use synthetic frames (tests/synthetic.py), not the videos.
@@ -144,9 +185,21 @@ Decisions so far:
   early, cutting the inside (`[control] corners`, `corner_*`). Sim: no harm (1.6 too early), but no clear gain
   either: sim cars already take 90 deg corners; the sim `snake` track (S-bends of 90 deg) still fails 0/6 from
   detection confusion between nearby stretches. To verify on the car (pink track: weak, late turn, EDGES mode).
+- **Turn speed (2026-12-21):** at 18 % with full lock the car crawled (4-11 deg/s) and stalled in hairpins; by hand
+  at 30 % it turned ~55 deg/s on the same circle. Committed full lock now drives at the limit (`turn_speed`),
+  corners approached at 0.85 x limit, slowest 25 %. OpenCV low-delay variants: all ~460-530 ms on the car.
+- **Video delay (2026-12-21):** measured 512 ms median with the old OpenCV options. `[car] video_backend`
+  ("opencv" with low-delay options: no RTP reorder wait; or "ffmpeg": a separate ffmpeg process scaled to
+  640 px, needs ffmpeg / `pip install imageio-ffmpeg`), `rtsp_transport`, `video_low_delay`. Pick per car with
+  `check_car.py --latency-compare --write` (measures every variant on the car).
 - **Hairpin entry (2026-12-21):** a bend >= 100 deg in the whole visible line = hairpin: no steering to its
   outside before it, committed full lock at the turn-in point, released only after half the bend (gyro).
   Video delay measured 512 ms median (not 80 ms). Manual lap 23 s at 30 %; auto now does most of the lap.
+- **Corner turn-in by geometry (2026-12-22):** full lock when a full-lock circle started now would end on the line
+  after the bend (`[control] corner_lead` h early), not at 1.6 x radius from the bend (that turned in 20 cm early
+  and cut off the board after a hairpin). Sim square 4/6 -> 5/6, others equal. To verify on the car.
+- **In the bend (2026-12-22):** line just ahead (first 2 h) points >= 55 deg to one side -> full lock while it lasts
+  (hairpin: the camera saw only ~60 deg of the U, wheel sat at 62-80 % for 1 s). 45 deg hurt sim square corners.
 - **Turn release by angle (2026-12-21):** a committed turn ends when the line ahead is straight again or after
   `corner_max_turn` 200 deg measured by the camera gyro (`src/vision/gyro.py`, background shift); the old 10 s
   limit cut three hairpins short (at 18 % a hairpin takes ~14 s). Full-lock circle is the same at 18 % and 30 %.

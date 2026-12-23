@@ -13,6 +13,7 @@ Extra tests:
     python check_car.py --throttle-test   find the smallest throttle that moves THIS car (+ --write)
     python check_car.py --steer-deadzone  lift the car: from which steering % the wheels turn (+ --write)
     python check_car.py --latency         point the camera at the laptop screen: measures video delay
+    python check_car.py --latency-compare --write   the same for every way of reading the stream; saves the best
     python check_car.py --video data/4.mp4   try the whole check without a car (video from a file)
 
 Settings (IP, ports, byte ranges) are in config.toml under [car]; see src/config.py (CarConfig).
@@ -35,8 +36,9 @@ from src.car.link import CarLink
 from src.car.protocol import percent_to_bytes
 from src.car.video import LatestFrameSource
 from src.car.profile import CAR_FILE, apply_profile, choose_car, describe
-from src.config import load_config
+from src.config import load_config, video_source_args
 from src.core.pipeline import Pipeline
+from src.vision.overlay import open_window
 from src.core.recorder import new_run_dir
 
 OK, WARN, FAIL = "[ OK ]", "[WARN]", "[FAIL]"
@@ -84,22 +86,22 @@ def check_network(cfg) -> bool:
     return same_net
 
 
-def check_video(url: str, transport: str, seconds: float, out_dir: Path, full_cfg):
+def check_video(url: str, src_args: dict, seconds: float, out_dir: Path, full_cfg):
     print("\n--- 2. Video ---")
     t0 = time.perf_counter()
     try:
-        src = LatestFrameSource(url, open_timeout=5, transport=transport)
+        src = LatestFrameSource(url, open_timeout=5, **src_args)
     except ConnectionError:
         say(FAIL, f"Cannot open the video stream {url}")
         print("       Try the same URL in VLC (Media > Open Network Stream). If VLC fails too,")
         print("       the problem is the network/URL, not Python. Also try [car] rtsp_transport = \"tcp\".")
         return None
-    say(OK, f"Stream opened in {time.perf_counter() - t0:.1f} s: {src.size[0]}x{src.size[1]}")
+    say(OK, f"Stream opened in {time.perf_counter() - t0:.1f} s: {src.size[0]}x{src.size[1]} ({src.backend})")
     pipe = Pipeline(full_cfg)
     modes, gaps, last_t, snap = Counter(), [], None, None
     t_end = time.perf_counter() + seconds
     while time.perf_counter() < t_end:
-        f = src.read(timeout=1.0)
+        f = src.read(timeout=1.0 if snap else 8.0)  # ffmpeg needs a few seconds for the first frame
         if f is None:
             break
         if last_t is not None:
@@ -282,10 +284,12 @@ def steer_deadzone_test(cfg, car_name: str | None, write: bool, cars_dir: Path |
         say(WARN, "Unknown car (not on its WiFi?): not written. Use --car NAME.")
 
 
-def latency_test(src: LatestFrameSource, flips: int = 8) -> None:
-    """Flash the laptop screen black/white; the car's camera watches it; time until the video changes."""
-    print("\n--- Latency test: point the car's camera at this laptop's screen (close, filling the view) ---")
-    input("       Press Enter to start (a black/white window will flash)...")
+def latency_test(src: LatestFrameSource, flips: int = 8, prompt: bool = True) -> list[float]:
+    """Flash the laptop screen black/white; the car's camera watches it; time until the video changes.
+    Returns the measured delays in seconds."""
+    if prompt:
+        print("\n--- Latency test: point the car's camera at this laptop's screen (close, filling the view) ---")
+        input("       Press Enter to start (a black/white window will flash)...")
     win = "LATENCY TEST - point the camera here"
     cv2.namedWindow(win, cv2.WINDOW_NORMAL)
     cv2.setWindowProperty(win, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
@@ -314,23 +318,136 @@ def latency_test(src: LatestFrameSource, flips: int = 8) -> None:
                 break
         time.sleep(max(0.0, t_end - time.perf_counter()))
     cv2.destroyWindow(win)
+    if not prompt:
+        return delays
     if len(delays) >= 3:
         say(OK, f"Video delay: median {statistics.median(delays) * 1000:.0f} ms "
             f"(min {min(delays) * 1000:.0f}, max {max(delays) * 1000:.0f}, {len(delays)} flashes).")
         print("       Includes the screen refresh (~15 ms). Put this into the simulator as [sim] latency_frames.")
     else:
         say(FAIL, "The camera did not see the screen flashes. Point it closer at the screen and retry.")
+    return delays
+
+
+def ffmpeg_test(url: str, out_dir: Path, seconds: float = 8.0) -> None:
+    """Can the ffmpeg program receive the car's stream? (No flashing, no input.) For each transport: how many
+    frames arrive in `seconds`, and ffmpeg's own messages saved to ffmpeg_<transport>.log in the run folder.
+    The car's lights stay steady blue while a stream is really flowing."""
+    import subprocess
+    import threading
+
+    from src.car.video import ffmpeg_command, find_ffmpeg
+
+    print("\n--- ffmpeg reader test (the car does not move) ---")
+    exe = find_ffmpeg()
+    if exe is None:
+        say(FAIL, "ffmpeg not found: pip install imageio-ffmpeg")
+        return
+    say(OK, f"ffmpeg: {exe}")
+    size = (640, 360)
+    for transport in ("tcp", "udp"):
+        cmd = ffmpeg_command(exe, url, size, transport)
+        cmd[cmd.index("-loglevel") + 1] = "info"
+        log = out_dir / f"ffmpeg_{transport}.log"
+        frames, t0 = [0], time.perf_counter()
+        with open(log, "wb") as err:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, stdin=subprocess.DEVNULL, bufsize=0)
+
+            def count():
+                n = size[0] * size[1] * 3
+                while True:
+                    chunk = proc.stdout.read(n)
+                    if not chunk:
+                        return
+                    frames[0] += len(chunk) / n
+
+            th = threading.Thread(target=count, daemon=True)
+            th.start()
+            th.join(timeout=seconds)
+            proc.kill()
+            th.join(timeout=2)
+        got = int(frames[0])
+        if got > 0:
+            say(OK, f"ffmpeg over {transport.upper()}: {got} frames in {seconds:.0f} s ({got / seconds:.1f} fps)")
+        else:
+            say(FAIL, f"ffmpeg over {transport.upper()}: no frames in {seconds:.0f} s - see {log}")
+            if transport == "udp":
+                print("       UDP video packets come IN to the laptop: Windows Firewall may block them for ffmpeg")
+                print("       (look for an 'allow access' window, allow Private networks), or use TCP.")
+        time.sleep(1.0)
+
+
+LATENCY_VARIANTS = [  # (label, LatestFrameSource keyword arguments)
+    ("opencv, old options", dict(backend="opencv", transport="", low_delay=False)),
+    ("opencv, low delay", dict(backend="opencv", transport="", low_delay=True)),
+    ("opencv, low delay, UDP", dict(backend="opencv", transport="udp", low_delay=True)),
+    ("opencv, low delay, TCP", dict(backend="opencv", transport="tcp", low_delay=True)),
+    ("ffmpeg pipe 640, UDP", dict(backend="ffmpeg", transport="udp", scale_width=640)),
+    ("ffmpeg pipe 640, TCP", dict(backend="ffmpeg", transport="tcp", scale_width=640)),
+]
+
+
+def latency_compare(url: str, car_name: str | None, write: bool, flips: int = 12) -> None:
+    """Measure the video delay with every way of reading the stream; print (and save) the best."""
+    from src.car.video import find_ffmpeg
+
+    print("\n--- Latency comparison: point the car's camera at this laptop's screen (close, filling the view) ---")
+    if find_ffmpeg() is None:
+        print("       ffmpeg not found: the 'ffmpeg pipe' variants are skipped (pip install imageio-ffmpeg).")
+    input("       Press Enter to start (each variant flashes the screen for ~15 s)...")
+    results = []
+    for label, kw in LATENCY_VARIANTS:
+        if kw["backend"] == "ffmpeg" and find_ffmpeg() is None:
+            continue
+        try:
+            src = LatestFrameSource(url, open_timeout=5, **kw)
+        except ConnectionError as e:
+            say(WARN, f"{label}: cannot open ({e})")
+            continue
+        try:
+            if src.read(timeout=6.0) is None:  # no video at all: skip instead of flashing for nothing
+                say(WARN, f"{label:26s} no video arrived in 6 s (try check_car.py --ffmpeg-test)")
+                continue
+            time.sleep(1.0)  # let the stream settle
+            delays = latency_test(src, flips=flips, prompt=False)
+            fps = src.fps
+        finally:
+            src.close()
+        if len(delays) >= 3:
+            med = statistics.median(delays) * 1000
+            results.append((med, label, kw))
+            say(OK, f"{label:26s} median {med:4.0f} ms  (min {min(delays) * 1000:.0f}, max {max(delays) * 1000:.0f},"
+                    f" {len(delays)} flashes, {fps:.0f} fps)")
+        else:
+            say(WARN, f"{label:26s} the camera did not see the flashes")
+    if not results:
+        say(FAIL, "No variant measured. Point the camera closer at the screen and retry.")
+        return
+    med, label, kw = min(results)
+    say(OK, f"Fastest: {label} ({med:.0f} ms).")
+    values = {"video_backend": f'"{kw["backend"]}"', "rtsp_transport": f'"{kw["transport"]}"',
+              "video_low_delay": "true" if kw.get("low_delay", True) else "false"}
+    print("       For this car: " + ", ".join(f"{k} = {v}" for k, v in values.items()))
+    if write and car_name:
+        from src.car.profile import CARS_DIR, write_values
+        print(f"       Written to {write_values(car_name, values, CARS_DIR)}")
+    elif write:
+        say(WARN, "Unknown car (not on its WiFi?): not written. Use --car NAME.")
 
 
 def live_view(src: LatestFrameSource, full_cfg, out_dir: Path) -> None:
     print("\n--- Live view (the car does NOT move). Q to quit, P to save a picture ---")
     pipe = Pipeline(full_cfg)
+    first = True
     while True:
-        f = src.read(timeout=1.0)
+        f = src.read(timeout=8.0 if first else 1.0)
         if f is None:
             print("       Video stopped.")
             break
         res = pipe.step(f.image, 1 / 25, fps=src.fps, extra="CHECK - car does not move", show_lines=True)
+        if first:
+            open_window("check_car - live view (Q to quit)", res.overlay.shape)
+            first = False
         cv2.imshow("check_car - live view (Q to quit)", res.overlay)
         key = cv2.waitKey(1) & 0xFF
         if key in (ord("q"), 27):
@@ -355,6 +472,10 @@ def main() -> None:
     ap.add_argument("--write", action="store_true", help="with --throttle-test / --steer-deadzone: save in this car's file")
     ap.add_argument("--car", help="car name (its WiFi name); default: the WiFi the laptop is connected to")
     ap.add_argument("--latency", action="store_true")
+    ap.add_argument("--ffmpeg-test", action="store_true",
+                    help="can the ffmpeg reader receive the stream? (TCP and UDP, logs saved in the run folder)")
+    ap.add_argument("--latency-compare", action="store_true",
+                    help="measure the video delay with every way of reading the stream (use --write to save the best)")
     args = ap.parse_args()
     full = load_config(args.config)
     car_name = args.car if args.video else choose_car(args.car)
@@ -371,7 +492,7 @@ def main() -> None:
 
     if not args.video:
         check_network(cfg)
-    src = check_video(args.video or cfg.video_url, cfg.rtsp_transport, args.seconds, out_dir, full)
+    src = check_video(args.video or cfg.video_url, video_source_args(cfg), args.seconds, out_dir, full)
     check_commands(cfg)
     try:
         if args.steer_test:
@@ -384,6 +505,15 @@ def main() -> None:
             steer_deadzone_test(cfg, car_name, args.write)
         if src and args.latency:
             latency_test(src)
+        if src and args.ffmpeg_test:
+            src.close()  # one stream at a time
+            src = None
+            time.sleep(1.0)
+            ffmpeg_test(args.video or cfg.video_url, out_dir)
+        if src and args.latency_compare:
+            src.close()  # one stream at a time
+            src = None
+            latency_compare(args.video or cfg.video_url, car_name, args.write)
         if src and args.view:
             live_view(src, full, out_dir)
     finally:

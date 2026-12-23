@@ -2,3 +2,4 @@ opencv-python>=4.9
 numpy>=1.26
 flask>=3.0
 pytest>=8.0
+imageio-ffmpeg>=0.5  # ffmpeg for the low-delay car video (src/car/video.py)

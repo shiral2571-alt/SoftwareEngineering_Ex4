@@ -87,7 +87,9 @@ class CarBackend:
         from src.car.video import LatestFrameSource
 
         self.cfg = cfg.car
-        self.src = LatestFrameSource(video_url or cfg.car.video_url, open_timeout=5, transport=cfg.car.rtsp_transport)
+        from src.config import video_source_args
+
+        self.src = LatestFrameSource(video_url or cfg.car.video_url, open_timeout=5, **video_source_args(cfg.car))
         self.link = CarLink(cfg.car)
         self.fps = self.src.reported_fps or 25.0
         self.size = self.src.size

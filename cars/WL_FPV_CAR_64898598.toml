@@ -7,3 +7,6 @@ steer_strength_left = 0.8
 throttle_min = 0x88
 throttle_full = 0xA8
 steer_min = 10
+video_backend = "ffmpeg"
+rtsp_transport = "tcp"
+video_low_delay = true
