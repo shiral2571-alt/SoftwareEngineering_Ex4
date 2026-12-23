@@ -126,8 +126,8 @@ Next steps, in order:
    easy board first (50 %, 3 runs of 60 s, both directions: it must not get worse), then the hairpin board at 30 %. Compare with `main`.
 2. Easy board: the car is over the outer line in the three sharp right corners on almost every lap. All late -> `command_delay` or
    `turn_radius_right` in the car's file. Ask the lecturer whether touching the line counts as leaving the lane.
-3. White board: the detector drops the chain when one dash is missed (dashes ~2 h apart there) and its guess is wrong where the road is wider.
-   Left circle: about equal to the right one on the floor (overhead video); keep 5.3 until the car confirms it.
+3. White board: the detector threw away its long dashes (1.8-2.4 h); fixed with `dash_max_length` 2.5 (dashed line found 49 % -> 89 % on the
+   recording), **not driven yet**: drive it clockwise at 40 %. The left-hand corner (counter-clockwise) still fails, cause open.
 4. Choose the race speed, record the demo, README/results/conclusions, submit. Quit `run_car.py` with `Q`, or the recording breaks.
 Open: on the easy board the car almost stood still for ~2 s in one corner every lap (bump, or too little power at full lock?).
 Hairpin board: failed on the car with `main`; the fix of step 1 is only simulated.

@@ -603,3 +603,32 @@ Simulator, 20 s runs (about one lap), both circles 11.8 cm, start points not use
 is missed the detector gives up the chain and guesses half a road beside the solid line, and there the road is wider, so the
 guess is too far out. Correcting the memory with single dashes was tried: better in one corner of the recording, worse in another, no gain in
 the simulator, so it was left out. Open.
+
+### Drives with the hairpin fix, and the white board cause (2026-12-23, 20:49, `20261223-204941_car`)
+
+| Frames | Board (limit 40 %) | Result |
+|---|---|---|
+| 428-1391 | easy pink, clockwise | 38.6 s without a stop, ~3.2 laps (camera gyro), stopped by hand |
+| 1740-1990 | white, clockwise | left the board at the right-hand corner |
+| 2316-2415 | white, counter-clockwise | crossed the outer line at the first left-hand corner |
+| 2919-3268 | white, clockwise | left the board at the same right-hand corner as the first try |
+
+The hairpin board was not driven.
+
+**Cause of the right-hand corner (replaces the explanation of the section above):** the dashes of the white board are 1.8-2.4 h long. The
+detector took marks up to 1.8 h as dashes and marks from 2.5 h as solid lines, and threw away everything between. So it lost the
+dashes in full view and guessed from the outer line; just before the corner the car steered left (27 %) instead of right.
+Fix: `dash_max_length` 1.8 -> 2.5. Detector on the recordings, before -> after:
+
+| Recording | Dashed line found | Sideways jumps > 0.7 h |
+|---|---|---|
+| white, the three tries (615 frames) | 49 % -> 89 % | 24 -> 1 |
+| white, 19:43 drive (1435) | 33 % -> 65 % | 77 -> 38 |
+| easy pink, both drives (2504) | 84 % -> 84 % | 27 -> 27 |
+| hairpin board (772) | 45 % -> 50 % | 5 -> 5 |
+| course videos 4, 6, 8 (boards), 9 (mat) | unchanged (+-0.2 %) | 57 -> 59 |
+
+Same pictures through the planner: in both right-hand failures it now asks for 87-100 % where the car had 20-33 %.
+**The left-hand corner (counter-clockwise) is not fixed:** the planner gives the same commands as before. Open.
+Measured while driving: delay + lag ~0.3 s (file: 0.28), left turns 0.74-0.88 as strong as right (file: 0.70); not changed.
+**Not driven yet, and not checked in the simulator.**

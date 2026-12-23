@@ -48,7 +48,7 @@ class VisionConfig:
 
     # --- dashes and solid lines (sizes in h) ---
     dash_min_length: float = 0.25
-    dash_max_length: float = 1.8
+    dash_max_length: float = 2.5  # up to edge_min_length: the white board has dashes of 1.8-2.4 h
     dash_min_width: float = 0.06
     dash_max_width: float = 0.35
     dash_min_fill: float = 0.6
