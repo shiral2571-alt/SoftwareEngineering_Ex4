@@ -98,12 +98,12 @@ class LatestFrameSource:
         self.size = (int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(self._cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
         self.reported_fps = self._cap.get(cv2.CAP_PROP_FPS) or 0.0
         self._pace = 1.0 / self.reported_fps if is_file and self.reported_fps > 0 and backend != "ffmpeg" else 0.0
+        exe = find_ffmpeg() if self.backend == "ffmpeg" else None
+        if self.backend == "ffmpeg" and exe is None:
+            # never block a race over a missing tool: keep OpenCV (about 2x the video delay)
+            print("WARNING: ffmpeg not found (pip install imageio-ffmpeg) - using OpenCV video, more delay")
+            self.backend = "opencv"
         if self.backend == "ffmpeg":
-            exe = find_ffmpeg()
-            if exe is None:
-                self._cap.release()
-                raise ConnectionError("ffmpeg not found: install it (pip install imageio-ffmpeg) "
-                                      "or use [car] video_backend = \"opencv\"")
             self._cap.release()  # OpenCV only told us the stream's size
             self._cap = None
             if not is_file:

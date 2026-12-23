@@ -114,6 +114,11 @@ replaying the recording (seconds) + `python -m pytest`, let the car test them, a
 after the session. Say clearly what was not simulated.
 
 ## NEXT (handoff for whoever continues - read first)
+**Deadline: submit + race on Sunday 2026-12-27 with this code.** Car drive 2026-12-23 on the new, easier pink
+track (no hairpins; likely ~the race track): drives it well at limit 50 % (~3.6 laps/min by camera gyro, run
+`recordings/20261223-151018_car`), ignores the faint pencil lines. Priority now = make this reliable and submit
+(merge PRs #18 -> #19 into main, README/results/conclusions, recordings + CSV, demo video), not hairpins.
+The hairpin notes below stay for later.
 Active branch: `fix/video-latency` (PR #19, on top of PR #18 `fix/turn-by-angle`; PR #17 = not recommended).
 Car drives 2026-12-22 (limit 30 %, ffmpeg video 225 ms): 90 deg corners and S-bends mostly OK; **the pink-board
 hairpins fail**. Diagnosis from recordings `20261222-210038_car`, `20261222-215650_car` + overhead videos:

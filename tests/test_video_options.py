@@ -1,5 +1,6 @@
 """Low-delay video settings (src/car/video.py) - no car, no ffmpeg needed."""
 
+import cv2
 import numpy as np
 
 from src.car.video import LatestFrameSource, ffmpeg_command, opencv_options
@@ -68,5 +69,22 @@ def test_ffmpeg_backend_reads_a_video_file_if_ffmpeg_is_installed(tmp_path):
     try:
         f = src.read(timeout=5.0)
         assert f is not None and f.image.shape == (120, 160, 3)
+    finally:
+        src.close()
+
+
+def test_missing_ffmpeg_falls_back_to_opencv_instead_of_failing(tmp_path, monkeypatch):
+    """Race safety: a laptop without ffmpeg must still drive (with OpenCV's longer delay)."""
+    import src.car.video as video
+    path = str(tmp_path / "clip.avi")
+    out = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"MJPG"), 25, (320, 240))
+    for i in range(10):
+        out.write(np.full((240, 320, 3), i * 20, np.uint8))
+    out.release()
+    monkeypatch.setattr(video, "find_ffmpeg", lambda: None)
+    src = video.LatestFrameSource(path, backend="ffmpeg")
+    try:
+        assert src.backend == "opencv"
+        assert src.read(timeout=3.0) is not None
     finally:
         src.close()
