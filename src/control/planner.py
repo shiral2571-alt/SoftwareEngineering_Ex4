@@ -59,7 +59,10 @@ class TurnPlanner:
         self._sent: deque = deque()  # commands on their way to the car: [seconds left, steer share, speed h/s]
         self._steer = 0.0  # what the car is doing in the current picture
         self._speed = 0.0
+        self._target_speed = 0.0
         self._last = 0.0  # last steering decision (share of full lock)
+        self._marks = np.empty((0, 2))  # dashes in the last picture (car frame), to measure the real speed
+        self._pace = 1.0  # real speed / expected speed (battery, floor): measured while driving
 
     # ------------------------------------------------------------------ public
     def sent(self, wheel: float, speed: float) -> None:
@@ -70,6 +73,7 @@ class TurnPlanner:
         """-> (wheel %, share of full lock planned, target point on the floor from the camera) or None = no line."""
         cfg = self.cfg
         self._move(dt, turned)
+        self._measure_pace(lane, dt)
         self._remember(lane)
         if self.path is None:
             return None
@@ -82,7 +86,7 @@ class TurnPlanner:
                 return None
         else:
             self._blind = 0.0
-        line = np.vstack([line, self._continue(line, 4.0)])
+        line = np.vstack([line, self._continue(line, 4.0, cfg.memory_bend)])
         u, busy = self._best_plan(line, speed)
         self._last = u
         i = int(np.argmin(np.abs(np.hypot(*self.path.T) - self.cfg.lookahead)))
@@ -110,8 +114,23 @@ class TurnPlanner:
             c[0] -= dt
         while self._sent and self._sent[0][0] <= 0:
             _, self._steer, self._target_speed = self._sent.popleft()
-        target = getattr(self, "_target_speed", 0.0)
-        self._speed += (target - self._speed) * min(1.0, dt / 0.3)
+        target = self._target_speed
+        self._speed += (target * self._pace - self._speed) * min(1.0, dt / 0.3)
+
+    def _measure_pace(self, lane: LaneResult, dt: float) -> None:
+        """How far did the dashes on the floor really come closer? (the last ones were already moved as expected)"""
+        now = np.asarray(lane.dashes, float).reshape(-1, 2) + [0.0, self.cfg.axle_to_camera]
+        now = now[now[:, 1] < 7.0]
+        step = self._speed * dt
+        if len(now) >= 2 and len(self._marks) >= 2 and step > 0.08:
+            v = now[:, None] - self._marks[None]
+            k = np.hypot(*v.transpose(2, 0, 1)).argmin(axis=1)
+            v = v[np.arange(len(now)), k]
+            v = v[np.hypot(*v.T) < 0.35]
+            if len(v) >= 2:
+                slip = -float(np.median(v[:, 1])) / step  # + = the car went further than expected
+                self._pace = float(np.clip(self._pace * (1.0 + 0.08 * np.clip(slip, -0.6, 0.6)), 0.5, 1.5))
+        self._marks = now
 
     def _move(self, dt: float, turned: float | None) -> None:
         """Move the remembered line by what the car did since the last picture."""
@@ -120,24 +139,27 @@ class TurnPlanner:
         yaw = self._speed * dt * self._steer / float(self._radius(self._steer))
         if turned is not None:  # the camera gyro knows better, but it can glitch: never more than the car can turn
             yaw = float(np.clip(math.radians(turned) * self.cfg.gyro_scale, -1.5 * most, 1.5 * most))
+        d = self._speed * dt
+        x, z = d * math.sin(yaw / 2), d * math.cos(yaw / 2)
         if self.path is not None:
-            d = self._speed * dt
-            self.path = _to_new_frame(self.path, d * math.sin(yaw / 2), d * math.cos(yaw / 2), yaw)
+            self.path = _to_new_frame(self.path, x, z, yaw)
+        if len(self._marks):
+            self._marks = _to_new_frame(self._marks, x, z, yaw)
 
     def _predict(self):
         """Where the car will be when a command sent now takes effect."""
         x = z = yaw = 0.0
-        steer, v, target, t = self._steer, self._speed, getattr(self, "_target_speed", 0.0), 0.0
+        steer, v, target, t = self._steer, self._speed, self._target_speed, 0.0
         queue = [tuple(c) for c in self._sent]
         n = max(1, int(round(self.cfg.command_delay / 0.04)))
         h = self.cfg.command_delay / n
         for _ in range(n):
             while queue and queue[0][0] <= t:
                 _, steer, target = queue.pop(0)
-            v += (target - v) * min(1.0, h / 0.3)
+            v += (target * self._pace - v) * min(1.0, h / 0.3)
             yaw += v * h * steer / float(self._radius(steer))
             x, z, t = x + v * h * math.sin(yaw), z + v * h * math.cos(yaw), t + h
-        return x, z, yaw, steer, max(v, target)
+        return x, z, yaw, steer, max(v, target * self._pace)
 
     # ------------------------------------------------------------------ the line
     def _remember(self, lane: LaneResult) -> None:
@@ -154,13 +176,13 @@ class TurnPlanner:
             if len(seen) < 2:
                 seen = None
         if seen is not None and self.path is None:
-            # nothing known below the camera: assume the line runs straight from the car to where it is first seen
+            # nothing known below the camera: assume it runs straight from the car to where it is first seen
             self.path, self._disagree = self._extend_back(seen), 0
             return
         if self.path is None:
             return
         if seen is not None:
-            known = np.vstack([self.path, self._continue(self.path, 4.0)])
+            known = np.vstack([self.path, self._continue(self.path, 4.0, cfg.memory_bend)])
             d = np.hypot(*(seen[:, None] - known[None]).transpose(2, 0, 1)).min(axis=1)
             if lane.mode == EDGES:
                 seen = None  # the solid lines are used below, with the side known from the memory
@@ -194,6 +216,7 @@ class TurnPlanner:
     def _follow_solids(self, lane: LaneResult) -> None:
         """No dashes in view: continue the remembered middle line half a road beside a solid line."""
         cfg, path, best = self.cfg, self.path, None
+        votes, shift, count = np.zeros((2, 2)), np.zeros(2), 0
         tangent = np.gradient(path, axis=0)
         tangent /= np.maximum(1e-6, np.hypot(*tangent.T))[:, None]
         for solid in lane.solids:
@@ -210,20 +233,35 @@ class TurnPlanner:
                 idx = np.nonzero(inside)[0]
             t, v = tangent[near[idx]], q[idx] - path[near[idx]]
             side = t[:, 1] * v[:, 0] - t[:, 0] * v[:, 1]  # + = this solid line is right of the middle line
-            off = float(np.median(side))
             half = cfg.road_half_width
-            if abs(abs(off) - half) > cfg.memory_jump or np.mean(np.abs(side - off) < 0.6) < 0.7:
+            off = float(np.median(side[: int(1.5 / STEP)]))  # from the near end: far away the memory is a guess
+            if abs(abs(off) - half) > cfg.memory_jump:
                 continue  # a line of another road, or the board's edge
+            apart = np.nonzero(np.abs(side - off) > 0.6)[0]  # from here on the two lines do not run together
+            n = int(apart[0]) if len(apart) else len(idx)
+            if n < 4:
+                continue
+            idx, t, side = idx[:n], t[:n], side[:n]
             tq = np.gradient(q, axis=0)
             tq = np.stack([np.convolve(np.pad(tq[:, k], 2, mode="edge"), np.ones(5) / 5, "valid") for k in (0, 1)], axis=1)
             tq /= np.maximum(1e-6, np.hypot(*tq.T))[:, None]
             middle = q - math.copysign(half, off) * np.stack([tq[:, 1], -tq[:, 0]], axis=1)
             new = middle[idx[-1] + 1:]
+            wrong = side - math.copysign(half, off)  # how far the memory is off here, across the road...
+            across = np.stack([t[:, 1], -t[:, 0]], axis=1)
+            votes += across.T @ across
+            shift += across.T @ np.clip(wrong, -0.6, 0.6)
+            count += len(idx)
             err = abs(abs(off) - half)
-            if len(new) >= 2 and np.hypot(*(new[0] - path[-1])) < 1.5 and (best is None or err < best[0]):
-                best = (err, new)
+            keep = int(near[idx[-1]])  # the solid line bends where the memory runs on: believe the solid line
+            if len(new) >= 4 and np.hypot(*(new[0] - path[keep])) < 1.5 and (best is None or err < best[0]):
+                best = (err, new, keep)
+        if count:  # ...so slide it back a little (around a corner this also corrects the distance driven)
+            move = np.linalg.solve(votes / count + 0.15 * np.eye(2), shift / count)
+            path = path + 0.25 * np.clip(move, -0.6, 0.6)
+            self.path = path
         if best is not None:
-            self.path = _resample(np.vstack([path[:-1], best[1]]))
+            self.path = _resample(np.vstack([path[: best[2]], best[1]]))
 
     @staticmethod
     def _until_kink(p: np.ndarray) -> np.ndarray:
@@ -237,7 +275,7 @@ class TurnPlanner:
         return p
 
     @staticmethod
-    def _continue(p: np.ndarray, length: float) -> np.ndarray:
+    def _continue(p: np.ndarray, length: float, decay: float) -> np.ndarray:
         """Where the line probably goes after its end: the bend goes on a little, then straight."""
         k = max(0, len(p) - 1 - int(1.5 / STEP))
         m = (k + len(p) - 1) // 2
@@ -245,19 +283,15 @@ class TurnPlanner:
         bend = float(np.clip(((a1 - a0 + math.pi) % (2 * math.pi) - math.pi) / 0.75, -0.6, 0.6))  # rad per h
         q, a, out = p[-1].copy(), a1, []
         for i in range(int(length / STEP)):
-            a += bend * STEP * max(0.0, 1.0 - i * STEP / 1.5)
+            a += bend * STEP * max(0.0, 1.0 - i * STEP / decay)
             q = q + STEP * np.array([math.sin(a), math.cos(a)])
             out.append(q)
         return np.array(out)
 
     @staticmethod
     def _extend_back(seen: np.ndarray) -> np.ndarray:
-        k = min(len(seen) - 1, 4)
-        d = seen[k] - seen[0]
-        d = d / max(1e-6, float(np.hypot(*d)))
-        n = int(max(0.0, seen[0, 1]) / STEP)
-        back = seen[0] - d * STEP * np.arange(n, 0, -1)[:, None]
-        return np.vstack([back, seen])
+        n = max(1, int(np.hypot(*seen[0]) / STEP))
+        return np.vstack([seen[0] * np.linspace(0.0, 1.0, n, endpoint=False)[:, None], seen])
 
     # ------------------------------------------------------------------ the choice
     def _best_plan(self, line: np.ndarray, speed: float) -> tuple[float, float]:

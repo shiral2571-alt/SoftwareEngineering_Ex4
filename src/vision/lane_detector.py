@@ -92,6 +92,7 @@ class LaneResult:
     camera: tuple[float, float, float] = (0.0, 0.0, 1.0)  # (cx, horizon_y, focal) in original pixels
     debug: dict = field(default_factory=dict)
     solids: list = field(default_factory=list)  # solid lines on the floor, each an (N, 2) array of (X, Z) in h
+    dashes: list = field(default_factory=list)  # centers of all dash-like marks on the floor, (X, Z) in h
 
     @property
     def found(self) -> bool:
@@ -188,6 +189,7 @@ class LaneDetector:
                    "chain_centers": [d.center.copy() for d in chain]},
             solids=[q for q in (self._trace(e, mask, g) for e in sorted(edges, key=lambda e: -e.length)[:4])
                     if len(q) >= 4],
+            dashes=[d.center.copy() for d in dashes],
         )
 
     # ------------------------------------------------------------ bird's-eye view

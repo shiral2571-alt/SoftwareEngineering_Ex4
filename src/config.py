@@ -161,6 +161,7 @@ class ControlConfig:
     memory_jump: float = 1.0  # h: a line this far from the remembered one is another line...
     memory_jump_frames: int = 5  # ...unless it is seen this many frames in a row
     memory_blind: float = 3.0  # h driven past the end of the remembered line before it counts as lost
+    memory_bend: float = 1.5  # h: past the remembered end a bend is assumed to go on this far, fading out
     plan_length: float = 8.0  # h driven in imagination
     plan_first: float = 1.0  # h with the first wheel position
     plan_edge: float = 0.9  # h from the middle line where the car's side reaches the solid line
