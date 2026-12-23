@@ -39,14 +39,18 @@ class Pipeline:
         self.gyro.reset()
 
     def step(self, image: np.ndarray, dt: float, fps: float | None = None, extra: str | None = None,
-             show_lines: bool = False, override: Command | None = None) -> StepResult:
+             show_lines: bool = False, override: Command | None = None,
+             moving: bool = True) -> StepResult:
         """One loop step. `override` (e.g. manual driving) replaces the controller's command;
-        the algorithm still runs, so `suggested` shows what it would have done."""
+        the algorithm still runs, so `suggested` shows what it would have done. `moving=False`: the car is
+        stopped and gets no commands (the turn planner must not think it drives)."""
         t0 = time.perf_counter()
         lane = self.detector.detect(image)
         turned = self.gyro.update(image)  # degrees since the last frame, from the background
         suggested = self.controller.update(lane, dt, turned)
         cmd = override if override is not None else suggested
+        if override is not None or not moving:
+            self.controller.planner.really_sent(*((cmd.wheel, cmd.speed) if moving else (50.0, 0.0)))
         if override is not None and cmd.target is None:
             cmd.target = suggested.target
         overlay = draw_overlay(image, lane, cmd, fps=fps, extra=extra, show_lines=show_lines)

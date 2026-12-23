@@ -181,3 +181,47 @@ def test_fast_enough_for_the_camera():
     t = time.perf_counter()
     warm_up(c, corner(), frames=20)
     assert (time.perf_counter() - t) / 20 < 0.04  # one picture every 40 ms (typical: 6 ms)
+
+
+def test_solid_lines_correct_a_memory_that_runs_straight_through_a_corner():
+    """Calibrated simulator, all failures left at the end: the memory went on straight where the road bends."""
+    c = cfg()
+    half = c.road_half_width
+    middle = square_line(1.0, before=6.0, after=6.0, radius=2.0)
+    outer = square_line(1.0, before=6.0, after=6.0, radius=2.0 + half) + [-half, 0.0]
+    con = Controller(c)
+    con.update(straight(far=11.0), DT, 0.0)  # wrong: too long, no corner
+    seen = outer[(outer[:, 1] > 1.5)][:: 3]
+    con.update(lane([], LOST, solids=[seen]), DT, 0.0)
+    p = con.planner.path - [0.0, c.axle_to_camera]
+    ahead = p[p[:, 1] > 1.0]
+    assert max(np.min(np.hypot(*(middle - q).T)) for q in ahead) < 1.0
+    assert ahead[-1, 0] > 2.5  # it turns right now
+
+
+def test_a_stopped_car_does_not_move_in_the_memory():
+    """Before Start the pipeline runs on the live picture, but nothing is sent to the car."""
+    from src.config import Config
+    from src.core.pipeline import Pipeline
+    k = Config()
+    k.control = cfg()
+    p = Pipeline(k)
+    picture = np.full((360, 640, 3), 200, np.uint8)
+    p.detector.detect = lambda img: straight()
+    for _ in range(30):
+        p.step(picture, DT, moving=False)
+    assert p.controller.planner._speed == 0
+    for _ in range(30):
+        p.step(picture, DT)
+    assert p.controller.planner._speed > 5
+
+
+def test_car_file_switches_the_planner_on(tmp_path):
+    from src.car import profile
+    from src.config import Config
+    profile.write_values("WL_FPV_CAR_1", {"planner": "true", "turn_radius_left": "5.0", "gyro_scale": "1.2"}, tmp_path)
+    k = Config()
+    assert not k.control.planner  # videos and the simulator keep the old rules
+    profile.apply_profile(k, "WL_FPV_CAR_1", tmp_path)
+    assert k.control.planner and k.control.turn_radius_left == 5.0 and k.control.gyro_scale == 1.2
+    assert k.control.turn_radius_right == Config().control.turn_radius_right  # not measured: default

@@ -249,6 +249,13 @@ class CarConfig:
     steer_strength_right: float = 0.0
     # Steering dead zone of this car: every steering command starts from at least this % (0 = not set).
     steer_min: float = 0.0
+    # This car for the turn planner (src/control/planner.py), measured from an overhead video; 0 = use [control].
+    planner: bool = False  # drive this car with the planner (run_car.py --old-rules switches it off)
+    turn_radius_right: float = 0.0  # h, circle of the rear axle at full lock
+    turn_radius_left: float = 0.0
+    car_speed_full: float = 0.0  # h/s at Speed 100 %
+    command_delay: float = 0.0  # s from a command until the camera shows its effect
+    gyro_scale: float = 0.0  # real turn / turn read by the camera gyro
     # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
     base_packet: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
     steering_byte: int = 9
@@ -323,6 +330,10 @@ def use_car_camera(cfg: Config) -> Config:
         cfg.control.steer_strength_right = cfg.car.steer_strength_right
     if cfg.car.steer_min > 0:
         cfg.control.steer_min = cfg.car.steer_min
+    cfg.control.planner = cfg.control.planner or cfg.car.planner
+    for name in ("turn_radius_right", "turn_radius_left", "car_speed_full", "command_delay", "gyro_scale"):
+        if getattr(cfg.car, name) > 0:
+            setattr(cfg.control, name, getattr(cfg.car, name))
     return cfg
 
 

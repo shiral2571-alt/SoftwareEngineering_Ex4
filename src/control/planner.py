@@ -69,6 +69,12 @@ class TurnPlanner:
         """Tell the planner what was really commanded (also by the lost-line recovery)."""
         self._sent.append([self.cfg.command_delay, self._share(wheel), speed / 100.0 * self.cfg.car_speed_full])
 
+    def really_sent(self, wheel: float, speed: float) -> None:
+        """The last command was replaced on its way to the car (stopped, or manual driving)."""
+        if self._sent:
+            self._sent.pop()
+        self.sent(wheel, speed)
+
     def update(self, lane: LaneResult, dt: float, turned: float | None):
         """-> (wheel %, share of full lock planned, target point on the floor from the camera) or None = no line."""
         cfg = self.cfg
@@ -165,9 +171,9 @@ class TurnPlanner:
     def _remember(self, lane: LaneResult) -> None:
         """Join what the camera sees now with the remembered line.
 
-        Real dashes are accurate (median 0.3 cm in the calibrated simulator) and replace the memory. The "edges"
-        guess (a solid line shifted by half a road) is often 10 cm wrong far away or runs along another road, so
-        it may only confirm or continue the remembered line, never move it."""
+        Real dashes are accurate (median 0.3 cm in the calibrated simulator) and replace the memory. The detector's
+        "edges" guess (a solid line shifted by half a road) is often 10 cm wrong far away, so it only starts a memory;
+        after that the solid lines are used directly (_follow_solids), with the side known from the memory."""
         cfg = self.cfg
         seen = None
         if lane.mode in (DASHED, EDGES) and len(lane.path_ground) >= 2:  # "hold" is only an old picture
@@ -214,7 +220,7 @@ class TurnPlanner:
             self.path = None
 
     def _follow_solids(self, lane: LaneResult) -> None:
-        """No dashes in view: continue the remembered middle line half a road beside a solid line."""
+        """No dashes in view: correct and continue the remembered middle line half a road beside a solid line."""
         cfg, path, best = self.cfg, self.path, None
         votes, shift, count = np.zeros((2, 2)), np.zeros(2), 0
         tangent = np.gradient(path, axis=0)
