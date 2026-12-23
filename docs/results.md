@@ -569,3 +569,37 @@ One recording, 299 s, planner on. Laps = turning of the camera gyro x 1.22 / 360
 - One good run on one board is not proof yet. Whether the car stayed between the solid lines needs the overhead video.
 - Full circles by hand at 60 % on the floor (41.8 s right, 49.8 s left): 360 deg right in ~3.3 s, ~335 deg left in ~3.2 s. The two sides look
   **almost equal**, but the planner assumes a much wider left circle (5.3 h vs 3.7 h, from two turns). Measure on the overhead video.
+
+### Overhead videos of these drives, and the hairpin fix (2026-12-23, night; branch `fix/line-memory-hairpins`)
+
+**Easy board (video 19.53.20, 61 s):** ~5.3 laps, never touched by hand. But the car is over the outer solid line in the three sharp
+right corners on almost every lap (never completely outside), most at 50 %. So "stayed on the road" is not true yet.
+
+**Turning circles (videos 19.45.04 left, 19.45.06 right, by hand on the floor):** radius 2.10 and 2.11 car lengths, so about equal.
+`turn_radius_left` stays 5.3 for now: on the hairpin board 5.3 was not worse in the simulator, and the car has to confirm it.
+
+**Hairpin board, what broke:** with a perfect line instead of the camera the planner finished 6/6 with 0 % outside the road, so the
+steering is good enough. In the hairpin the camera sees almost nothing; coming out, the outer solid line is visible again, but
+*ahead of the end* of the memory. `_follow_solids` only used lines *beside* the memory, so the memory ran out and the car took the
+neighbouring road. Fix: `_bridge_to_solid` lets the remembered bend go on up to `memory_gap` (6 h) and accepts a solid line that runs along
+it half a road away. Also, only the wrong start of a seen line is cut off (`memory_trim`), not believed.
+
+Simulator, 20 s runs (about one lap), both circles 11.8 cm, start points not used while building the fix:
+
+| Board, limit | Before | After |
+|---|---|---|
+| hairpins, 30 % (36 runs) | 24/36 | **34/36** |
+| - clockwise (as driven on 2026-12-23) | 9/18 | 17/18 |
+| - counter-clockwise | 15/18 | 17/18 |
+| hairpins, 40 % (12 runs) | 8/12 | 11/12 |
+| easy, 50 % (20 runs) | 20/20 | 20/20 |
+| white, 40 % (8 runs) | 8/8 | 8/8 |
+
+- **If the left circle really is 17 cm the hairpin board still fails** (3/12 -> 4/12).
+- Tried, no gain: longer or shorter plans, less cost for full lock, slower turns, using the road's width, a cost for unknown road.
+- **Not driven on the car yet.** The simulator is too kind: it finishes the white board, the real car did not.
+
+**White board, why it leaves at the top-left corner:** the dashes are in view, but they are ~2 h apart (the detector expects 1.4 h). When one
+is missed the detector gives up the chain and guesses half a road beside the solid line, and there the road is wider, so the
+guess is too far out. Correcting the memory with single dashes was tried: better in one corner of the recording, worse in another, no gain in
+the simulator, so it was left out. Open.

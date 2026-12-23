@@ -122,13 +122,15 @@ Details with frame numbers: docs/results.md, last section. It is ON for our car 
 `run_car.py --old-rules` = the previous code. The recordings are not in git (the repo is public, people are visible): Raz gives them to Shiral on an external drive, with
 `recordings/HANDOFF.md` = detailed guide (what to do next, what was tried, which video belongs to which drive, analysis scripts). Read it if it exists.
 Next steps, in order:
-1. **White board, why it failed** (`recordings/20261223-194351_car`, frames 4035-5627; look at 189-193 s and 240-245 s). Nothing was analysed yet.
-2. More runs on the easy board: 50 % from the start, 3 runs of 60 s, both directions, filmed from above. Then try 60 %.
-3. Left turning circle: by hand the two circles looked almost equal, the car's file says left is much wider (`turn_radius_left = 5.3`). Measure it on
-   an overhead video before changing it, then check with `benchmark_car.py`.
+1. **Drive the hairpin fix** (branch `fix/line-memory-hairpins`, simulator 24/36 -> 34/36, not driven yet; docs/results.md, last section):
+   easy board first (50 %, 3 runs of 60 s, both directions: it must not get worse), then the hairpin board at 30 %. Compare with `main`.
+2. Easy board: the car is over the outer line in the three sharp right corners on almost every lap. All late -> `command_delay` or
+   `turn_radius_right` in the car's file. Ask the lecturer whether touching the line counts as leaving the lane.
+3. White board: the detector drops the chain when one dash is missed (dashes ~2 h apart there) and its guess is wrong where the road is wider.
+   Left circle: about equal to the right one on the floor (overhead video); keep 5.3 until the car confirms it.
 4. Choose the race speed, record the demo, README/results/conclusions, submit. Quit `run_car.py` with `Q`, or the recording breaks.
 Open: on the easy board the car almost stood still for ~2 s in one corner every lap (bump, or too little power at full lock?).
-Hairpin board: still fails (hairpin as tight as the car's circle).
+Hairpin board: failed on the car with `main`; the fix of step 1 is only simulated.
 Numbers, root causes and what was tried and dropped: docs/results.md, last section. **1 h = ~3.2 cm** (older notes assume 4 cm).
 
 ## Status & decisions
