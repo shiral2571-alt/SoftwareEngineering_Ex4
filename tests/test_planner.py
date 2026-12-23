@@ -276,3 +276,13 @@ def test_only_the_wrong_start_of_a_seen_line_is_cut_off():
     wrong_start = [(1.8, 1.5), (1.6, 2.0)] + [(0.0, z) for z in np.arange(2.5, 8.0, 0.5)]
     con.update(lane(wrong_start), DT, 0.0)
     assert np.abs(con.planner.path[:, 0]).max() < 0.6
+
+
+@pytest.mark.parametrize("limit, slowest", [(30.0, 30.0), (33.0, 33.0), (40.0, 33.2), (50.0, 41.5)])
+def test_a_slow_car_keeps_enough_power_in_a_turn_but_never_exceeds_the_limit(limit, slowest):
+    """Car, 2026-12-23: full lock at 25 % turned 9-15 deg/s and often stood still; at 33 % ~50 deg/s."""
+    c = Controller(cfg(plan_turn_min=33.0))
+    c.set_speed_limit(limit)
+    speeds = [c.update(corner(at=2.5), DT, 0.0).speed for _ in range(20)]
+    assert max(speeds) <= limit
+    assert min(speeds) == pytest.approx(slowest, abs=0.6)

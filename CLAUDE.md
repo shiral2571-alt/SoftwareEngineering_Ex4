@@ -122,15 +122,15 @@ Details with frame numbers: docs/results.md, last section. It is ON for our car 
 `run_car.py --old-rules` = the previous code. The recordings are not in git (the repo is public, people are visible): Raz gives them to Shiral on an external drive, with
 `recordings/HANDOFF.md` = detailed guide (what to do next, what was tried, which video belongs to which drive, analysis scripts). Read it if it exists.
 Next steps, in order:
-1. **Drive the hairpin fix** (branch `fix/line-memory-hairpins`, simulator 24/36 -> 34/36, not driven yet; docs/results.md, last section):
-   easy board first (50 %, 3 runs of 60 s, both directions: it must not get worse), then the hairpin board at 30 %. Compare with `main`.
-2. Easy board: the car is over the outer line in the three sharp right corners on almost every lap. All late -> `command_delay` or
-   `turn_radius_right` in the car's file. Ask the lecturer whether touching the line counts as leaving the lane.
-3. White board: the detector threw away its long dashes (1.8-2.4 h); fixed with `dash_max_length` 2.5 (dashed line found 49 % -> 89 % on the
-   recording), **not driven yet**: drive it clockwise at 40 %. The left-hand corner (counter-clockwise) still fails, cause open.
+1. **Hairpin board** (branch `fix/line-memory-hairpins`): still fails on the car at 30 %, both directions. Drive it **clockwise** (hairpins to the
+   right). At 25 % (turns at limit 30) the car almost stands still at full lock; compare `--max-speed 33 --turn-min 33` with `--max-speed 30`,
+   3 runs each. Measure the left circle (film full circles left and right at 33 % on the board): it decides what is possible.
+2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
+   three sharp right corners at 19:43. Ask the lecturer whether touching the line counts as leaving the lane.
+3. White board: **works clockwise at 30 %** (~3 laps, never on a solid line). Fails counter-clockwise. Try 40 %.
 4. Choose the race speed, record the demo, README/results/conclusions, submit. Quit `run_car.py` with `Q`, or the recording breaks.
 Open: on the easy board the car almost stood still for ~2 s in one corner every lap (bump, or too little power at full lock?).
-Hairpin board: failed on the car with `main`; the fix of step 1 is only simulated.
+Always drive clockwise if the direction is free: left-hand corners are the weak side on every board.
 Numbers, root causes and what was tried and dropped: docs/results.md, last section. **1 h = ~3.2 cm** (older notes assume 4 cm).
 
 ## Status & decisions
@@ -147,7 +147,7 @@ Numbers, root causes and what was tried and dropped: docs/results.md, last secti
 - [x] Stage 6 – phone web app (`run_web.py`): Start/Stop, speed limit, live MJPEG view, status; records each
   Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
 - [~] Stage 7 – real car: turn planner drove the easy board for 62 s without a stop, ~5.5 laps (2026-12-23, one run); white board
-  ~3.5 laps, hairpin board fails. Still: repeat runs, choose race speed, demo, submit Sunday.
+  ~3 laps clockwise at 30 % (20:59), hairpin board fails. Still: repeat runs, choose race speed, demo, submit Sunday.
 
 Decisions so far:
 - **Turn planner (2026-12-23)** replaces all corner / sharp / hairpin rules when `[control] planner` is on (per car in `cars/*.toml`).

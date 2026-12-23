@@ -170,7 +170,8 @@ class ControlConfig:
     plan_edge_cost: float = 4.0
     plan_smooth: float = 0.05  # cost of moving the wheel
     plan_effort: float = 0.01  # cost of turning at all
-    plan_turn_speed: float = 0.83  # x the limit at full lock
+    plan_turn_speed: float = 0.83  # x the limit at full lock...
+    plan_turn_min: float = 0.0  # ...but not below this % (or the limit); 0 = off. At 25 % our car often stands still in a turn
     corner_exit_offset: float = 2.0
     corner_exit_frames: int = 2
     # The line alone asks for |wheel - 50| >= sharp_from (%) for sharp_frames frames in a row -> full lock
@@ -209,6 +210,8 @@ class SimConfig:
     steer_scale_right: float = 1.0
     # Steering dead zone in % of wheel command: smaller commands do not turn the wheels (like toy cars).
     steer_deadband: float = 0.0
+    # Turned front wheels brake a slow toy car (car 2026-12-23: full lock at 25 % = 15 deg/s, at 33 % = 56 deg/s).
+    turn_drag: float = 0.0  # 0 = off, 1 = as measured on our car
     max_speed: float = 20.0  # h per second at Speed 100 %
     steer_time: float = 0.08  # seconds for the steering to follow a new command (servo lag)
     speed_time: float = 0.3  # seconds for the speed to follow a new command (acceleration)

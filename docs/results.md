@@ -632,3 +632,38 @@ Same pictures through the planner: in both right-hand failures it now asks for 8
 **The left-hand corner (counter-clockwise) is not fixed:** the planner gives the same commands as before. Open.
 Measured while driving: delay + lag ~0.3 s (file: 0.28), left turns 0.74-0.88 as strong as right (file: 0.70); not changed.
 **Not driven yet, and not checked in the simulator.**
+
+### White board passed, hairpin board not (2026-12-23, 20:59, `20261223-205957_car`, limit 30 %)
+
+| Frames | Board | Result |
+|---|---|---|
+| 3083-5028 | **white, clockwise** | **78 s, ~3 laps of ~26 s, stopped by hand.** Overhead video (21.05.27, 52 s): two full laps, never on a solid line |
+| 2394-2736 | white, counter-clockwise | left the board at a left-hand corner |
+| 315-1455, 1728-1895 | hairpins, counter-clockwise | off the board at the first left-hand hairpin, both times |
+| 5309-6750 | hairpins, clockwise (video 21.05.16) | right-hand hairpin passed on the outer line; the left-hand corner after it missed, on to the neighbouring road |
+
+So `dash_max_length` 2.5 fixed the white board clockwise. The easy board was not driven with it.
+
+**The car almost stands still in hard turns at 25 %.** At a limit of 30 % the planner slows to 25 % at full lock. Turning measured with the
+camera gyro x 1.22 over all drives of the evening (pictures taken after the lock was held 0.6 s):
+
+| Full lock at | Right | Left |
+|---|---|---|
+| 25 % | 15 deg/s | 9 deg/s, 45 % of the pictures below 6 deg/s |
+| 33 % | 50 deg/s | 53 deg/s (24 pictures only) |
+
+The planner expects ~67 (right) and ~47 (left) at 25 %. The simulator had no such braking; it has it now (`[sim] turn_drag`, on in `benchmark_car.py`).
+**Not proven to be the cause of the hairpin failure:** with the braking the simulator still drives the board at 30 %.
+
+Simulator, hairpins clockwise, 8 runs of 20 s, limit 33 %:
+
+| Left circle | Turns at 27 % (as now) | Turns at 33 % (`--turn-min 33`) |
+|---|---|---|
+| 11.8 cm | 8/8, ~0.6 lap | 7/8, ~0.9 lap |
+| 17 cm | 5/8 | 1/8 |
+
+No clear winner, so `plan_turn_min` is off by default; compare on the car. What decides is the real left circle, still not measured well
+(floor by hand: equal to the right one; while driving 0.74-0.88 as strong).
+
+Tried and dropped: correcting the remembered line with the speed told by the gyro (sim 11/12 -> 10/12, outside 0.2 -> 5.3 %); measuring the speed
+from the floor picture (said "standing" while the car drove straight at 40 %).

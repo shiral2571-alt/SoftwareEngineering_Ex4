@@ -54,6 +54,8 @@ def main() -> None:
                          "uses the old rules")
     ap.add_argument("--old-rules", action="store_true",
                     help="steer with the old corner rules instead of the turn planner (to compare on the track)")
+    ap.add_argument("--turn-min", type=float, metavar="SPEED",
+                    help="turn planner: do not slow below this %% in turns (never above --max-speed); try 33")
     args = ap.parse_args()
     cfg = load_config(args.config)
     car_name = args.car if args.video else choose_car(args.car)
@@ -62,6 +64,8 @@ def main() -> None:
     cfg.control.plan_hairpins = cfg.control.plan_hairpins or args.hairpins
     if args.old_rules or args.hairpins:
         cfg.control.planner = False
+    if args.turn_min is not None:
+        cfg.control.plan_turn_min = args.turn_min
     print("Steering: " + ("turn planner" if cfg.control.planner else "old corner rules"))
     car = cfg.car
     if args.video:
