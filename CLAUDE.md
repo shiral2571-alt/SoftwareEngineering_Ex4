@@ -116,15 +116,16 @@ after the session. Say clearly what was not simulated.
 
 ## NEXT (handoff for whoever continues - read first)
 **Deadline: submit + race on Sunday 2026-12-27 with this code.** The race track is probably like the easy pink board (no hairpins).
-**Turn planner built 2026-12-23 (`src/control/planner.py`, branch `feature/corner-planner`): NOT driven on the real car yet.**
-It is ON for our car (`planner = true` in `cars/WL_FPV_CAR_64898598.toml`); `run_car.py --old-rules` = the previous code.
+**Turn planner (`src/control/planner.py`) is merged into main (PRs #20, #21) and drove the car on 2026-12-23, 19:43:** easy pink board 62 s without
+a stop, ~5.5 laps (40 % then 50 %), no lost line; white board ~3.5 laps, then lost the line and left the board; hard pink board (30 %) failed early.
+Details with frame numbers: docs/results.md, last section. It is ON for our car (`planner = true` in `cars/WL_FPV_CAR_64898598.toml`);
+`run_car.py --old-rules` = the previous code. The recording is not in git (the repo is public, people are visible): Raz sends it as a zip.
 Next steps, in order:
-1. Merge PR #20 (PR #19 had landed in `fix/turn-by-angle`, not in `main`), then the planner PR. Close PR #17 without merging.
-2. At the track: `run_car.py --max-speed 40`, 2-3 runs, then 50 %, then `--old-rules` at the same limits. One run is not evidence.
-   Film from above. Quit with `Q` (closing the window or killing the process loses the CSV end and breaks the mp4).
-3. If turns are all early / all late: change `command_delay` or `turn_radius_*` in the car's file, not the code. To measure the
-   circles: overhead video of one full circle right and one left at full lock (the left one is measured from two turns only).
-4. Choose the race speed, record the demo, README/results/conclusions, submit.
+1. **White board, why it failed** (`recordings/20261223-194351_car`, frames 4035-5627; look at 189-193 s and 240-245 s). Nothing was analysed yet.
+2. More runs on the easy board: 50 % from the start, 3 runs of 60 s, both directions, filmed from above. Then try 60 %.
+3. Left turning circle: by hand the two circles looked almost equal, the car's file says left is much wider (`turn_radius_left = 5.3`). Measure it on
+   an overhead video before changing it, then check with `benchmark_car.py`.
+4. Choose the race speed, record the demo, README/results/conclusions, submit. Quit `run_car.py` with `Q`, or the recording breaks.
 Open: on the easy board the car almost stood still for ~2 s in one corner every lap (bump, or too little power at full lock?).
 Hairpin board: still fails (hairpin as tight as the car's circle).
 Numbers, root causes and what was tried and dropped: docs/results.md, last section. **1 h = ~3.2 cm** (older notes assume 4 cm).
@@ -142,8 +143,8 @@ Numbers, root causes and what was tried and dropped: docs/results.md, last secti
   automatic tuning (FR-30) not done.
 - [x] Stage 6 – phone web app (`run_web.py`): Start/Stop, speed limit, live MJPEG view, status; records each
   Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
-- [~] Stage 7 – real car: old rules drive the race-like board at 40-50 %, ~3.6 laps/min, but leave it in most runs. Turn planner built
-  (simulator 20/20 clean 60 s runs, see NEXT); still: drive it on the car, choose race speed, demo, submit Sunday.
+- [~] Stage 7 – real car: turn planner drove the easy board for 62 s without a stop, ~5.5 laps (2026-12-23, one run); white board
+  ~3.5 laps, hairpin board fails. Still: repeat runs, choose race speed, demo, submit Sunday.
 
 Decisions so far:
 - **Turn planner (2026-12-23)** replaces all corner / sharp / hairpin rules when `[control] planner` is on (per car in `cars/*.toml`).

@@ -554,3 +554,18 @@ and 1.0-1.7 cm at 50 % (90 %: at most 4.8 cm). The camera's line alone, in frame
 median is 1.3-1.6 cm, but 10 % of the points are 6-10 cm off. The speed it measures from the dashes is 0.98-1.03 of the expected one.
 
 **Not driven on the real car yet.** A recording cannot show how the car reacts to the new commands.
+
+### First drives of the turn planner on the real car (2026-12-23, 19:43, `20261223-194351_car`)
+
+One recording, 299 s, planner on. Laps = turning of the camera gyro x 1.22 / 360, not yet checked on an overhead video.
+
+| Time in the recording | Board | Limit | Result |
+|---|---|---|---|
+| 94.9-156.5 s (frames 1862-3403) | easy pink | 40 % -> 50 % after ~30 s | **62 s without a stop, ~5.5 laps, never lost the line, no reverse**; 12-13 s per lap at 40 %, ~9.5 s at 50 % |
+| 181.8-245.5 s (frames 4035-5627) | white | 50 %, then 40 % | ~3.5 laps, backed up at 190.0 and 192.8 s, lost the line at ~244 s and ended off the board |
+| 257.0-287.9 s (frames 5915-6687) | hard pink (hairpins) | 30 % | ~0.3 lap, then picked up by hand |
+
+- The easy-board lap times match `benchmark_car.py` (5.0 laps/min at 40 %, 6.3 at 50 %). Old rules the same evening: ~16 s per lap at 40 %, off the board at 50 %.
+- One good run on one board is not proof yet. Whether the car stayed between the solid lines needs the overhead video.
+- Full circles by hand at 60 % on the floor (41.8 s right, 49.8 s left): 360 deg right in ~3.3 s, ~335 deg left in ~3.2 s. The two sides look
+  **almost equal**, but the planner assumes a much wider left circle (5.3 h vs 3.7 h, from two turns). Measure on the overhead video.
