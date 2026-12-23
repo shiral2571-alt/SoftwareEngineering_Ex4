@@ -33,17 +33,19 @@ detector; the car is replaced by a local UDP listener; video files are written o
 
 | File | Tests | What is checked | SRS |
 |---|---|---|---|
-| `test_lane_detector.py` | 11 | finds the dashed line on board and mat, shifted, curved; **does not follow a solid line** next to the car; same result at any resolution; edge fallback; hold → lost; image/floor paths agree | FR-7..FR-10, FR-8a, FR-8b |
-| `test_controller.py` | 7 | straight line → wheel 50 %; right/left symmetric; slower in turns; output always in range; lost line → search toward last side → stop; speed limit = real top speed, turns still slower | FR-11..FR-13, NFR-5 |
+| `test_lane_detector.py` | 13 | finds the dashed line on board and mat, shifted, curved; **does not follow a solid line** next to the car; same result at any resolution; edge fallback; hold → lost; image/floor paths agree | FR-7..FR-10, FR-8a, FR-8b |
+| `test_controller.py` | 26 | straight line → wheel 50 %; right/left symmetric; slower in turns; output always in range; lost line → back up straight → stop; speed limit = real top speed; steering dead zone; corner look-ahead and **geometric turn-in** (waits while the line is off to the other side); sharp-turn and **in-the-bend** full lock; committed turn holds through a lost line and ends when the line is straight / after the angle turned; hairpin entry | FR-11..FR-13, NFR-5 |
 | `test_overlay.py` | 6 | yellow line drawn on the middle line; Wheel/Speed HUD changes with the command; black / white / tiny / noise frames do not crash | FR-15, FR-16, NFR-6 |
 | `test_recorder.py` | 2 | CSV columns exactly `time,frame,wheel,speed`, one row per frame; videos written; no copy of a recorded input | FR-17, FR-18 |
 | `test_config.py` | 3 | defaults, TOML overrides, typos rejected | FR-14 |
-| `test_sim.py` | 14 | tracks are drivable loops that never overlap; render size and horizon; steering direction; leaving the road is detected; laps in either direction; **the full pipeline drives a lap**; live view composes | FR-25..FR-27a |
+| `test_sim.py` | 17 | tracks are drivable loops that never overlap; render size and horizon; steering direction; leaving the road is detected; laps in either direction; **the full pipeline drives a lap**; live view composes | FR-25..FR-27a |
 | `test_manual.py` | 7 | hold W = forward at the limit, hold S = reverse (capped), release = stop; steering held/returns; key names; fallback key hold; override keeps the algorithm running; simulated reverse | (testing tool) |
-| `test_car.py` | 16 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse in autonomous, reverse only with manual permission (protocol and link); disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
-| `test_webapp.py` | 10 | page has START/STOP/limits; start drives, stop stops; each run recorded; speed limit; **phone disconnect stops the car**; **an error in the loop stops the car** and is shown; MJPEG frames; laps from Start | FR-20..FR-24a, NFR-4 |
+| `test_car.py` | 17 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse in autonomous, reverse only with manual permission (protocol and link); disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
+| `test_webapp.py` | 11 | page has START/STOP/limits; start drives, stop stops; each run recorded; speed limit; **phone disconnect stops the car**; **an error in the loop stops the car** and is shown; MJPEG frames; laps from Start | FR-20..FR-24a, NFR-4 |
 | `test_calibrate.py` | 6 | recovers known cameras (horizon, focal, road width) from synthetic pictures; wrong model distorts floor sizes; car camera applied only when asked | per-car calibration |
 | `test_profile.py` | 8 | car WiFi name parsing; per-car file write/update/load; uncalibrated car keeps defaults; two cars do not mix; car choice order (--car, pictures folder, WiFi); university WiFi is not a car; typo in a car file is an error | per-car calibration |
+| `test_gyro.py` | 4 | camera gyro: yaw from the background shift (sign, size), reset; committed turn ends after `corner_max_turn` degrees, not after a fixed time | FR-11 |
+| `test_video_options.py` | 5 | low-delay OpenCV options; ffmpeg command (scale, passthrough, live vs. file flags); pipe reader assembles frames from partial reads; ffmpeg reads a file; **missing ffmpeg falls back to OpenCV** instead of failing | FR-3, NFR-2 |
 | `test_smoke.py` | 1 | dependencies import | – |
 
 Rules for writing tests:
@@ -91,7 +93,7 @@ Each step only after the previous one passed. Everything is recorded in `recordi
 | 2 Camera on track | `python check_car.py --view`, `P` on a straight part, `python calibrate_camera.py ... --write` | road width ≈ 3 h; then the yellow line sits on the dashed line |
 | 3 Steering | `python check_car.py --steer-test` (car lifted) | left = left, right = right |
 | 4 Throttle | `python check_car.py --throttle-test --write`, then `--drive-test 30` | throttle_min = where the car starts to move on the track; moves forward, not backward |
-| 5 Latency | `python check_car.py --latency` | measured; copied into the simulator (`latency_frames`) and re-run the benchmark |
+| 5 Latency | `python check_car.py --latency-compare --write` (camera at the screen) | every way of reading the video measured; the fastest saved in the car's file (our car: ffmpeg over TCP, 225 ms) |
 | 6 Manual laps | `python run_car.py --max-speed 30`, `M` | recordings for calibration |
 | 7 Autonomous | `python run_car.py --max-speed 20`, then 30, 40 … | ≥ 1 lap without leaving the road before raising the speed |
 
@@ -113,8 +115,8 @@ Safety behaviour is tested automatically (level 1) **before** it is trusted on t
 | Control loop hangs | watchdog sends stop after 0.5 s | `test_watchdog_stops_the_car_when_commands_stop` |
 | Error inside the loop | car stops, error shown on the phone | `test_error_in_the_loop_stops_the_car_and_is_shown` |
 | Phone disconnects | car stops after 3 s | `test_phone_disconnect_stops_the_car` |
+| ffmpeg missing on the race laptop | video still works (OpenCV, more delay), warning printed | `test_missing_ffmpeg_falls_back_to_opencv_instead_of_failing` |
 | Video freezes | car stops after 0.5 s | CarBackend / run_car (manual check on the car: cover the camera / walk out of WiFi range) |
-| Line lost | search, then stop after 8 s | `test_lost_line_searches_toward_last_side_then_stops` |
 | Speed | never above the limit; reverse only for the lost-line recovery (or manual) | `test_speed_limit`, `test_never_reverse`, `test_normal_driving_never_asks_to_reverse`, `test_link_reverses_only_in_manual`, `test_sim_backend_reverses_only_when_allowed` |
 | Line lost | stop, back up straight up to 3 s, then stop | `test_lost_line_backs_up_straight_then_stops` |
 
@@ -138,7 +140,7 @@ On the car: first runs at low speed limit, someone's hand next to Space / STOP, 
 | FR-29, NFR-9..NFR-11 | simulator benchmark summary (laps, off-road frames, mean offset) |
 | FR-30 | **not yet**: automatic tuning (planned, stage 5) |
 | NFR-1, NFR-13 | `avg_process_ms` in every `summary.json` (4–9 ms measured) |
-| NFR-2 | **not yet measured end-to-end**; video latency via `check_car.py --latency` |
+| NFR-2 | video delay measured on the car (`check_car.py --latency-compare`): 225 ms with ffmpeg, ~470 ms with OpenCV; loop 7–8 ms per frame |
 | NFR-4, NFR-5 | safety table above |
 | NFR-6 | `test_odd_frames_do_not_crash` |
 | NFR-7, NFR-8 | README quick start; phone checklist |
@@ -179,4 +181,6 @@ banner when the laptop is gone.
 | Mat detection weaker than board | race is expected on the board; keep mat in the benchmark |
 | Car WiFi accepts one client; campus WiFi isolates devices | USB tethering / second adapter / hotspot (README) |
 | High speed + latency fails in the simulator | race speed chosen from the real-car tests, not higher |
+| One car run is not proof (2026-12-23: limit 30 % went off the board once after a false "hairpin", 50 % drove well) | repeat runs on the race track before choosing the race speed; judge from several runs, not one |
+| Pink-board hairpins still fail | the race track (2026-12-23) has no hairpins; planned manoeuvre in CLAUDE.md "NEXT" |
 | macOS not tested | CI on Linux; partner runs the suite on her machine |

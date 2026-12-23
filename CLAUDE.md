@@ -45,8 +45,8 @@ camera frame → detect lane center → compute steering (wheel) + speed → sen
 
 ## Layout (created; adjust as decisions are made)
 ```
-docs/        SRS, simulator review, testing strategy, results
-src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.py)
+docs/        SRS, simulator review, testing strategy, results + conclusions, blueprint_notes.md
+src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.py), camera gyro (gyro.py)
 src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
 src/config.py  all parameters + defaults; config.toml (repo root) overrides them
 run_video.py   stage 2 entry point: run the pipeline on recorded videos
@@ -59,7 +59,7 @@ run_sim.py     stage 4 entry point: drive in the simulator (--runs N = benchmark
                --manual / M key = keyboard driving via src/control/manual.py; testing only, never in a race)
 src/control/ offset -> wheel/speed controller
 src/sim/     simulator adapter
-src/car/     real car: protocol.py (percent -> UDP bytes), video.py (newest-frame RTSP), link.py (heartbeat, arm, watchdog)
+src/car/     real car: protocol.py (percent -> UDP bytes), video.py (newest-frame video: OpenCV or ffmpeg pipe), link.py (heartbeat, arm, watchdog)
 src/webapp/  session.py (control loop thread + Sim/Car/Video backends), server.py (Flask page, MJPEG, API)
 tests/
 recordings/  race outputs (videos + CSV) – large files not committed
@@ -144,15 +144,17 @@ Test it by replaying the two drives above, then on the car. Also measure L/R ful
 - [x] Stage 1 – README (problem & scope), `docs/SRS.md`, `docs/simulator_review.md`.
 - [x] Stage 2 – middle line + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output
   (`run_video.py`; numbers and known weaknesses in `docs/results.md`; mat detection is weaker than board).
-- [ ] Stage 3 – controller (P/PD on lane offset, speed depends on steering).
+- [x] Stage 3 – controller: pure pursuit + corner rules (look-ahead, geometric turn-in, sharp/in-bend full lock,
+  committed turn released by gyro angle), speed depends on steering; lost line -> back up.
 - [x] Stage 4 – simulator (`src/sim/`, `run_sim.py`): same camera model as the detector, bicycle-model car,
   latency, laps/off-track scoring, random tracks. Controller passes 20/20 random board tracks at default speed.
-- [ ] Stage 5 – benchmark / tuning ("training") + testing strategy.
+- [~] Stage 5 – benchmark (`run_sim.py --runs N`), exact replay of car recordings, testing strategy done;
+  automatic tuning (FR-30) not done.
 - [x] Stage 6 – phone web app (`run_web.py`): Start/Stop, speed limit, live MJPEG view, status; records each
   Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
-- [~] Stage 7 – car adapter + check_car.py + run_car.py done (tested with a fake car / video files only).
-  First track session 2026-12-09: manual OK; auto failed (wrong camera model + board seen as mat) -> fixed
-  offline (docs/results.md). Still: verify auto on the car, latency, races, recorded demo, conclusions.
+- [~] Stage 7 – real car: drives the race-like track autonomously at limit 50 %, ~3.6 laps/min (2026-12-23,
+  one 60 s run); video delay 225 ms (ffmpeg). Conclusions in docs/results.md. Still: more runs on the race
+  track (one run is not proof), choose race speed, recorded demo, merge PRs #18 -> #19 into main, submit Sunday.
 
 Decisions so far:
 - Python >= 3.11 (uses tomllib). Tests use synthetic frames (tests/synthetic.py), not the videos.

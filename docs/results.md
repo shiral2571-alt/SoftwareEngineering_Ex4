@@ -414,3 +414,56 @@ stayed at 62-80 %, and full lock came only at 9.2 s. New: if the first 2 h of th
 Replay: full lock from ~8.6 s (0.6 s earlier). Sim (car-like, 30 %): 45 deg hurt square (2/6); 55 deg: course
 6/6, random 6/6, square 6/6 (was 5/6), pink 0/6 but 1.5 laps/min (was 0.5). "Wide" entry (swing out before a
 hairpin) is not done: the hairpin is not recognised early because only part of the U is visible.
+
+### Pink-board hairpins, second drive 2026-12-22 (21:56): still failing
+
+Recording `20261222-215650_car` + overhead video. The camera sees each hairpin 2-3 s ahead (the line bends
+60-90 deg at 7-9 h), but the corner detection flickers (beyond `corner_preview`, then the line near the car
+already points into the bend), the wheel sits at 70-80 % for ~1 s inside the bend, and full lock is released
+after ~100 deg on the gyro (~130 deg real) because the line ahead looks straight. The car's full-lock circle is
+about the hairpin's own radius, so it only fits from the outside of the road. Quick fixes (exit only when the
+line is within 15 deg; bends measured from the car's heading; a wide aim from the current detector) were worse
+in the simulator or in the replay and were reverted. A planned, latched hairpin manoeuvre is described in
+CLAUDE.md ("NEXT"); not built, because the race track has no hairpins.
+
+## Race track (2026-12-23): the car drives it
+
+A new, easier pink track (a rounded loop with S-bends, no hairpins; faint pencil lines of an older drawing
+still on the board), probably close to the race track. Recording `20261223-151018_car`, two overhead videos.
+Code as on branch `fix/video-latency` (commit `8d04852`).
+
+| Run | Limit | Duration | Result |
+|---|---|---|---|
+| 1 | 30 % | 30 s | left the board after ~22 s (see below), ~0.6 laps |
+| 2 | 50 % | 60 s | clean, ~3.6 laps/min (from the camera gyro: 983 deg / 0.75 / 360; to confirm by counting laps on the overhead video) |
+
+Whole recording: 3151 frames, dashed line found in 70 % of them (edges 16 %, hold 11 %, lost 3 %), 8 ms per
+frame, no reverse, no watchdog stops. The car ignores the faint pencil lines.
+
+Replay of run 1 (exact replay, wheel within 1 % of the recording): a right turn was committed at full lock
+("in the bend", 58 deg), then the detected line ran along another stretch of road and the board edge and
+looked like a U: "HAIRPIN LEFT 100 deg" -> committed full lock left -> off the board. In run 2 the hairpin rule
+never fired (only normal corner / sharp-turn rules: 29 right, 13 left). **One run each, so no conclusion
+yet** (team decision: no algorithm change until more track runs). Candidate if it repeats: switch the hairpin
+rule off for a track without hairpins (`[control] hairpin_deg = 0`).
+
+## Conclusions (so far, 2026-12-23)
+
+- **What works:** the same pipeline (bird's-eye lane detector -> pure pursuit with corner rules -> UDP) runs on
+  recorded videos, in the simulator and on the real car, at 7-9 ms per frame. On the race-like track the car
+  drives autonomously at a 50 % limit, ~3-4 laps per minute, which meets the pass criterion (one lap < 60 s)
+  and the team goal.
+- **What mattered most on the real car** (each found from recordings, not from the simulator):
+  1. camera model per car (horizon, focal) - without it the line was not found at all;
+  2. throttle minimum and steering dead zone per car - otherwise "the steering does not work";
+  3. video delay: OpenCV ~470 ms -> separate ffmpeg process 225 ms;
+  4. turning at full lock early and holding it through the corner (the line alone gave ~80 %), released by
+     the angle turned (camera gyro), not by a timer;
+  5. never crawling in turns (at 18 % the car stalled; at the limit it turns ~55 deg/s).
+- **What does not work yet:** tight hairpins whose radius equals the car's tightest circle (pink board 1).
+  They need a planned outside entry; the camera sees only part of the U.
+- **Simulator:** essential for building the pipeline and for safety tests, but it did not predict the
+  hairpin problems; at the track, replaying recordings (seconds) was a better check than simulator benchmarks
+  (minutes).
+- **Process lesson:** one run is not evidence; compare against a baseline, change one thing at a time, and
+  record every run (original + overlay + CSV + overhead phone video).
