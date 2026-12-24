@@ -115,7 +115,7 @@ replaying the recording (seconds) + `python -m pytest`, let the car test them, a
 after the session. Say clearly what was not simulated.
 
 ## NEXT (handoff for whoever continues - read first)
-**Deadline: submit + race on Sunday 2026-12-27 with this code.** The race track is probably like the easy pink board (no hairpins).
+**Deadline: submit + race on Sunday 2026-12-27 with this code.** **The final competition is on the hairpin board** (user, 2026-12-24).
 **Turn planner (`src/control/planner.py`) is merged into main (PRs #20, #21) and drove the car on 2026-12-23, 19:43:** easy pink board 62 s without
 a stop, ~5.5 laps (40 % then 50 %), no lost line; white board ~3.5 laps, then lost the line and left the board; hard pink board (30 %) failed early.
 Details with frame numbers: docs/results.md, last section. It is ON for our car (`planner = true` in `cars/WL_FPV_CAR_64898598.toml`);
@@ -123,9 +123,10 @@ Details with frame numbers: docs/results.md, last section. It is ON for our car 
 `recordings/HANDOFF.md` = detailed guide (what to do next, what was tried, which video belongs to which drive, analysis scripts). Read it if it exists.
 Next steps, in order:
 1. **Hairpin board** (branch `fix/line-memory-hairpins`): still no lap (2026-12-24, 36 %, clockwise). Leaves the right hairpin on/over the outer line, then
-   misses the left corner 11 cm later. `--swing 1.2` (wide entry) helped once, hurt twice: leave it off. The circles (right 11.6, left 16.7 cm) are too
-   wide for this board; ~10 cm would do. `--steer-range 96` does not help (left 15.7,
-   right 11.2 cm, 2026-12-24): the steering is at its mechanical limit. Do not spend more time here; only a mechanical steering trim could help.
+   misses the left corner 11 cm later. `--swing 1.2` (wide entry) helped once, hurt twice: leave it off. The circles (right 11.6, left 16.7 cm) are at the
+   mechanical limit (`--steer-range 96` does not help), but a path exists: at most ~3.4 cm from the middle line, with no spare room. It needs the
+   next bend known ~14 h ahead and a wide entry; the camera gives ~8 h. A smarter search alone did not help. Options: short back-up in the bend
+   (ask the lecturer if reversing is allowed), or remember the road from the previous lap. Details: docs/results.md, last section.
    A car that crawls = empty battery, charge it.
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
    three sharp right corners at 19:43. Ask the lecturer whether touching the line counts as leaving the lane.

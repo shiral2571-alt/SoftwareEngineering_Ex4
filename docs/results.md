@@ -755,4 +755,26 @@ Driven by hand at 33 % on the hairpin board, filmed from above, same method and 
 
 The differences are about as large as the measuring error, so the steering is already at its mechanical limit with the normal range. The crawling at
 18:23 did not come back after charging: it was the battery. The recording does not store the steering bytes; 96 is what was planned for this drive.
-The hairpin board would need ~10 cm. Decision: leave the hairpin board, race on the easy / white boards. Only a mechanical steering trim could change this.
+The hairpin board would need ~10 cm. (Corrected below: a path exists with the present circles.)
+
+### Hairpin board: a path exists, but the bends must be known earlier (2026-12-24, calculation only, not driven)
+
+The final competition is on this board, so it stays the goal. Calculated on the board's real shape, clockwise, circles 11.6 / 16.7 cm. "Distance" = car
+centre to middle line; the car's side reaches the solid line at ~3 cm, its centre at 6 cm.
+
+- **Best possible path** (search over position, heading and gradual steering, whole lap known, no delay): at most 3.4 cm, none found within 3.0 cm.
+  So the board can be driven with the centre well inside, but the car's side touches the solid line.
+- **Planner in a closed loop** (perfect line, delay 0.28 s, slower in turns, limit 36 %, 2 starts each), largest distance in cm:
+
+| planner | line seen | first hairpin | left corner after it | second hairpin | time with the centre outside |
+|---|---|---|---|---|---|
+| now | 8 h | 5.3 | 6.3 | 7.0 | 4.7 % |
+| now | 14 h | 5.2 | 6.3 | 6.8 | 4.0 % |
+| `--swing 1.2` | 8 h | 4.2 | 5.3 | 7.6 | 5.1 % |
+| `--swing 1.2` | 14 h | 1.9 | 3.9 | 5.9 | 0 % |
+
+- Seeing further helps only together with a wide entry, and the wide entry helps only when the bend is known early. That fits the car, where
+  `--swing` with the present view started too late.
+- A search over whole sequences of steering (several versions) was not better than the present planner with the present view: dropped.
+- With a perfect line every run finished the lap. The car does not, so on the car the seen / remembered line is part of the failure, not only the circles.
+- Options: a short back-up in the bend (only if reversing is allowed), or remembering the road from the previous lap (needs a first lap). Neither is built.
