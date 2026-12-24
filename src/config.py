@@ -269,6 +269,7 @@ class CarConfig:
     car_speed_full: float = 0.0  # h/s at Speed 100 %
     command_delay: float = 0.0  # s from a command until the camera shows its effect
     gyro_scale: float = 0.0  # real turn / turn read by the camera gyro
+    min_line_contrast: int = 0  # [vision] min_line_contrast for this car's camera (0 = keep it)
     # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
     base_packet: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
     steering_byte: int = 9
@@ -337,6 +338,8 @@ def use_car_camera(cfg: Config) -> Config:
         cfg.vision.horizon = cfg.car.camera_horizon
     if cfg.car.camera_focal > 0:
         cfg.vision.focal = cfg.car.camera_focal
+    if cfg.car.min_line_contrast > 0:
+        cfg.vision.min_line_contrast = cfg.car.min_line_contrast
     if cfg.car.steer_strength_left > 0:
         cfg.control.steer_strength_left = cfg.car.steer_strength_left
     if cfg.car.steer_strength_right > 0:

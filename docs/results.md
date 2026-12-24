@@ -828,3 +828,23 @@ video begins at about frame 545.
   line), the car steered left (Wheel 20-27 %), entered the right corner wide and left over the outer line. The lost-line recovery backed up and
   found the line again (frame 2048); then the drive was stopped.
 - One drive only: repeat before changing anything. Candidate fix if it happens again: ignore a sudden hook at the far end of the seen line.
+
+### Hairpin board, three more tries: light on the ink (2026-12-24, `20261224-201040_car`, same command)
+
+1. Frames 162-1561: one lap (~34 s), then in the second lap over the inner solid line after the left corner, between two roads and off the top.
+2. Frames 2028-2523: off at the bottom right corner, on the long straight's end.
+3. Frames 2783-4163: off at the same corner, pushed back by foot at ~21-26 s (so not a valid lap), off again at the top.
+
+Same cause at the bottom right corner every time: on the long straight the ceiling light shines on the ink, so the dashes look as bright as the board.
+The detector found them in only 16-29 % of the pictures and offered the solid line instead; the car reached the corner without knowing the line.
+`[car] min_line_contrast` = 20 instead of 40, only for this car's camera (dashes seen, % of the pictures; "on a solid line" stayed 0 everywhere):
+
+| | 40 | 25 | 20 |
+|---|---|---|---|
+| straight, tries 1 / 2 / 3 | 16 / 20 / 29 | 43 / 64 / 69 | 52 / 78 / 87 |
+| hairpin board, good drive | 43 | 66 | 73 |
+| easy board | 96 | 96 | 96 |
+| white board | 44 | 62 | 62 |
+
+Course videos are not affected. The exit of try 1 (memory slipped to the strip between the roads after the left corner) is not solved separately.
+Replay only; not driven yet.

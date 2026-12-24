@@ -221,11 +221,13 @@ def test_a_stopped_car_does_not_move_in_the_memory():
 def test_car_file_switches_the_planner_on(tmp_path):
     from src.car import profile
     from src.config import Config
-    profile.write_values("WL_FPV_CAR_1", {"planner": "true", "turn_radius_left": "5.0", "gyro_scale": "1.2"}, tmp_path)
+    profile.write_values("WL_FPV_CAR_1", {"planner": "true", "turn_radius_left": "5.0", "gyro_scale": "1.2",
+                                                "min_line_contrast": "20"}, tmp_path)
     k = Config()
     assert not k.control.planner  # videos and the simulator keep the old rules
     profile.apply_profile(k, "WL_FPV_CAR_1", tmp_path)
     assert k.control.planner and k.control.turn_radius_left == 5.0 and k.control.gyro_scale == 1.2
+    assert k.vision.min_line_contrast == 20 and Config().vision.min_line_contrast == 40
     assert k.control.turn_radius_right == Config().control.turn_radius_right  # not measured: default
 
 
