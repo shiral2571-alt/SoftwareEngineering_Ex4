@@ -116,7 +116,8 @@ class Controller:
         wheel, busy, (tx, tz) = plan
         if abs(wheel - STRAIGHT) > 2.0:
             self._last_side = 1.0 if wheel > STRAIGHT else -1.0
-        speed = cfg.max_speed * (1.0 - (1.0 - cfg.plan_turn_speed) * busy)
+        turn_speed = min(cfg.max_speed, max(cfg.plan_turn_speed * cfg.max_speed, cfg.plan_turn_min))
+        speed = cfg.max_speed + (turn_speed - cfg.max_speed) * busy
         note = f"PLAN {'RIGHT' if wheel > STRAIGHT else 'LEFT'}" if busy > 0.5 else ""
         if lane.mode != "dashed":
             note = (note + " (memory)").strip()

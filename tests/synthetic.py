@@ -13,11 +13,11 @@ PPU = 20  # top-down canvas pixels per h
 X_RANGE, Z_MIN, Z_MAX = 8.0, 0.5, 40.0
 
 
-def _floor_canvas(board, shift, curve, dashes, edges):
+def _floor_canvas(board, shift, curve, dashes, edges, dash_len=None, period=None):
     cfg = VisionConfig()
     road_width = cfg.road_width_board if board else cfg.road_width_mat
-    period = cfg.dash_period_board if board else cfg.dash_period_mat
-    dash_len = 0.55 * period
+    period = period or (cfg.dash_period_board if board else cfg.dash_period_mat)
+    dash_len = dash_len or 0.55 * period
     bg, ink = ((235, 235, 235), (20, 20, 20)) if board else ((60, 45, 40), (240, 240, 240))
     w, h = int(2 * X_RANGE * PPU), int((Z_MAX - Z_MIN) * PPU)
     canvas = np.full((h, w, 3), bg, np.uint8)
@@ -43,15 +43,15 @@ def _floor_canvas(board, shift, curve, dashes, edges):
 
 
 def track_frame(w=480, h=270, center_shift=0.0, board=True, dashes=True, edges=True, curve=0.0,
-                horizon=None, focal=None):
+                horizon=None, focal=None, dash_len=None, period=None):
     """FPV frame of a road. center_shift: lateral offset of the middle line in h (+ = right).
     curve: the middle line bends as x = shift + curve * z^2. horizon/focal: camera model
-    (fractions of height/width), default = the detector's."""
+    (fractions of height/width), default = the detector's. dash_len/period: size of the dashes in h."""
     cfg = VisionConfig()
     cx = cfg.camera_x * w
     yh = (horizon if horizon is not None else cfg.horizon) * h
     f = (focal if focal is not None else cfg.focal) * w
-    canvas = _floor_canvas(board, center_shift, curve, dashes, edges)
+    canvas = _floor_canvas(board, center_shift, curve, dashes, edges, dash_len, period)
     # image pixel -> floor (X, Z) -> canvas pixel
     img_to_ground = np.array([[1, 0, -cx], [0, 0, f], [0, 1, -yh]], float)
     ground_to_canvas = np.array([[PPU, 0, X_RANGE * PPU], [0, -PPU, Z_MAX * PPU], [0, 0, 1]], float)

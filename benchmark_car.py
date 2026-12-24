@@ -43,6 +43,7 @@ WRONG = {  # name -> how the simulated car differs from what the planner believe
     "car turns 15% wider": {"radius": 1.15}, "car turns 15% tighter": {"radius": 0.85},
     "delay 0.20 s": {"frames": 3}, "delay 0.36 s": {"frames": 7},
     "car 20% faster": {"speed": 1.2}, "car 20% slower": {"speed": 0.8},
+    "no braking in turns": {"drag": 0.0},
     "gyro reads 20% low": {"gyro": 0.8}, "gyro reads 20% high": {"gyro": 1.25},
 }
 
@@ -50,7 +51,7 @@ WRONG = {  # name -> how the simulated car differs from what the planner believe
 def run(job: tuple) -> dict:
     track_name, limit, seconds, seed, planner, wrong = job
     cv2.setNumThreads(1)
-    w = {"h_cm": 3.2, "radius": 1.0, "frames": 5, "speed": 1.0, "gyro": 1.0, **WRONG[wrong]}
+    w = {"h_cm": 3.2, "radius": 1.0, "frames": 5, "speed": 1.0, "gyro": 1.0, "drag": 1.0, **WRONG[wrong]}
     cm = w["h_cm"]  # 1 h (camera height) in cm
     cfg = load_config()
     apply_profile(cfg, CAR)
@@ -65,6 +66,7 @@ def run(job: tuple) -> dict:
     s.steer_scale_right = 1.0
     s.steer_scale_left = math.degrees(math.atan(6 / (17 * w["radius"]))) / s.max_steer_deg
     s.steer_deadband, s.max_speed, s.latency_frames = 8, 56 / cm * w["speed"], w["frames"]
+    s.turn_drag = w["drag"]
     s.dash_period, s.dash_fraction, s.line_width = DASH_CM / cm, 0.6, 0.35 / cm
     camera = copy.deepcopy(cfg.vision)
     camera.horizon, camera.focal, camera.dash_period_board = 0.50, 0.57, DASH_CM / cm

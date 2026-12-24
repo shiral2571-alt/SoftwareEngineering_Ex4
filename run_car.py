@@ -30,6 +30,7 @@ import cv2
 import numpy as np
 
 from src.car.link import CarLink
+from src.car.protocol import set_steer_range
 from src.car.video import LatestFrameSource
 from src.car.profile import CAR_FILE, apply_profile, choose_car, describe
 from src.config import load_config, video_source_args
@@ -54,6 +55,14 @@ def main() -> None:
                          "uses the old rules")
     ap.add_argument("--old-rules", action="store_true",
                     help="steer with the old corner rules instead of the turn planner (to compare on the track)")
+    ap.add_argument("--turn-min", type=float, metavar="SPEED",
+                    help="turn planner: do not slow below this %% in turns (never above --max-speed); try 33")
+    ap.add_argument("--swing", type=float, metavar="H",
+                    help="turn planner: enter bends tighter than the car's circle from the outside, up to H camera "
+                         "heights (1 = 3.2 cm); try 1.2 on the hairpin board")
+    ap.add_argument("--steer-range", type=int, metavar="N",
+                    help="test: steering bytes at full lock = 128 -/+ N (now 64, most 127): does the car turn tighter? "
+                         "Measure in manual mode (M); the planner still expects the old circles")
     args = ap.parse_args()
     cfg = load_config(args.config)
     car_name = args.car if args.video else choose_car(args.car)
@@ -62,8 +71,15 @@ def main() -> None:
     cfg.control.plan_hairpins = cfg.control.plan_hairpins or args.hairpins
     if args.old_rules or args.hairpins:
         cfg.control.planner = False
+    if args.turn_min is not None:
+        cfg.control.plan_turn_min = args.turn_min
+    if args.swing is not None:
+        cfg.control.plan_swing = args.swing
     print("Steering: " + ("turn planner" if cfg.control.planner else "old corner rules"))
     car = cfg.car
+    if args.steer_range is not None:
+        set_steer_range(car, args.steer_range)
+        print(f"TEST steering bytes: left {car.steer_left}, right {car.steer_right}")
     if args.video:
         car.ip, car.control_port = "127.0.0.1", 23458
     limit = args.max_speed if args.max_speed is not None else cfg.control.max_speed
