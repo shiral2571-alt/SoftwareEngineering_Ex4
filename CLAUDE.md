@@ -124,8 +124,9 @@ Details with frame numbers: docs/results.md, last section. It is ON for our car 
 Next steps, in order:
 1. **Hairpin board** (branch `fix/line-memory-hairpins`): still no lap (2026-12-24, 36 %, clockwise). Leaves the right hairpin on/over the outer line, then
    misses the left corner 11 cm later. `--swing 1.2` (wide entry) helped once, hurt twice: leave it off. The circles (right 11.6, left 16.7 cm) are too
-   wide for this board; ~10 cm would do. `--steer-range 96` to the left: the car crawled at 2 cm/s on a ~50 cm circle (empty battery, or the byte is
-   too far for the left side). **Next: charge, film the left circle with the normal range, then with 96.**
+   wide for this board; ~10 cm would do. `--steer-range 96` does not help (left 15.7,
+   right 11.2 cm, 2026-12-24): the steering is at its mechanical limit. Do not spend more time here; only a mechanical steering trim could help.
+   A car that crawls = empty battery, charge it.
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
    three sharp right corners at 19:43. Ask the lecturer whether touching the line counts as leaving the lane.
 3. White board: **works clockwise at 30 %** (~3 laps, never on a solid line). Fails counter-clockwise.

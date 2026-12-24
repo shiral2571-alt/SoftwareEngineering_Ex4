@@ -743,3 +743,16 @@ Next: charge, then the left circle with the normal range, then with 96. Until th
 18.5 s without a stop (frames 520-982, stopped by hand), first drive here with `memory_jump_frames` 25: one full lap in ~14.5 s, filmed from above.
 Between the lines everywhere except the right end of the board, where the car was on the outer line for ~1 s (video 10.1-11.0 s) and came back
 by itself. At 30 % (2026-12-23) it was never on a solid line. One lap only: repeat for a full minute.
+
+### `--steer-range 96` with a charged battery: the circles stay the same (2026-12-24, `20261224-191110_car`)
+
+Driven by hand at 33 % on the hairpin board, filmed from above, same method and scale as before (rear axle):
+
+| | normal range | `--steer-range 96` |
+|---|---|---|
+| left | 16.7 cm | 15.7 cm (full circle, spread 0.7) |
+| right | 11.6 cm | 11.2 cm (1.5 circles, spread 0.5) |
+
+The differences are about as large as the measuring error, so the steering is already at its mechanical limit with the normal range. The crawling at
+18:23 did not come back after charging: it was the battery. The recording does not store the steering bytes; 96 is what was planned for this drive.
+The hairpin board would need ~10 cm. Decision: leave the hairpin board, race on the easy / white boards. Only a mechanical steering trim could change this.
