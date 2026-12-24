@@ -171,6 +171,12 @@ class ControlConfig:
     plan_smooth: float = 0.05  # cost of moving the wheel
     plan_swing: float = 0.0  # h: enter a bend tighter than the car's circle up to this far from its outside; 0 = off
     plan_effort: float = 0.01  # cost of turning at all
+    # Back up in a bend the car cannot make in one go (run_car.py --back-up). Off by default.
+    plan_back: bool = False
+    plan_back_from: float = 1.3  # h: the best plan leaves the middle line this far -> look for a back-up that helps...
+    plan_back_gain: float = 0.5  # h: ...and do it only if the plan after it stays this much closer
+    plan_back_frames: int = 3  # pictures in a row, so one wrong picture does not stop the car
+    plan_back_tries: int = 3  # back-ups without plan_length of progress; then drive on (never back and forth for ever)
     plan_turn_speed: float = 0.83  # x the limit at full lock...
     plan_turn_min: float = 0.0  # ...but not below this % (or the limit); 0 = off. At 25 % our car often stands still in a turn
     corner_exit_offset: float = 2.0

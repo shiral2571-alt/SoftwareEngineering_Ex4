@@ -125,8 +125,10 @@ Next steps, in order:
 1. **Hairpin board** (branch `fix/line-memory-hairpins`): still no lap (2026-12-24, 36 %, clockwise). Leaves the right hairpin on/over the outer line, then
    misses the left corner 11 cm later. `--swing 1.2` (wide entry) helped once, hurt twice: leave it off. The circles (right 11.6, left 16.7 cm) are at the
    mechanical limit (`--steer-range 96` does not help), but a path exists: at most ~3.4 cm from the middle line, with no spare room. It needs the
-   next bend known ~14 h ahead and a wide entry; the camera gives ~8 h. A smarter search alone did not help. Options: short back-up in the bend
-   (ask the lecturer if reversing is allowed), or remember the road from the previous lap. Details: docs/results.md, last section.
+   next bend known ~14 h ahead and a wide entry; the camera gives ~8 h. A smarter search alone did not help. **Allowed by the rules (2026-12-24): reversing,
+   choosing the direction, touching the line.** `run_car.py --back-up` (`[control] plan_back`, off by default) = short back-up in a bend the car cannot
+   make in one go: calculation 40 s per lap, robust to wider circles; **not driven yet**. First check with M + S that the car really reverses
+   (new `throttle_reverse_*` bytes in the car's file; the old ones hardly moved it). Details: docs/results.md, last section.
    A car that crawls = empty battery, charge it.
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
    three sharp right corners at 19:43. Ask the lecturer whether touching the line counts as leaving the lane.
@@ -234,7 +236,7 @@ Decisions so far:
 - Manual driving (sim + car, testing only): hold W/S forward/backward, A/D steer; release = stop/straight.
   Windows reads real key state (GetAsyncKeyState, only with our window in front). Reverse only in manual:
   `allow_reverse` in protocol/link; autonomous commands reverse only for the lost-line recovery
-  (Command.allow_reverse).
+  (Command.allow_reverse) and, with `--back-up`, in a bend the car cannot make in one go.
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.

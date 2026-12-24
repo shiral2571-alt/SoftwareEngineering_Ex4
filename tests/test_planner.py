@@ -313,3 +313,58 @@ def test_swing_enters_a_tight_bend_from_its_outside_only_when_switched_on(side):
 
 def straight_points():
     return np.stack([np.zeros(30), np.arange(30) * 0.25], axis=1)
+
+
+# ---------------------------------------------------------------- backing up in a bend (--back-up)
+def drive_hairpin(side, back, radius=2.5, seconds=9.0):
+    """A bend much tighter than the car's circle -> (biggest distance from the line, commands)."""
+    bend = hairpin(side, radius, before=8.0)
+    out = bend[-1] + np.stack([np.zeros(260), -np.arange(1, 261) * 0.25], axis=1)
+    c = Controller(cfg(plan_back=back))
+    c.set_speed_limit(36)
+    sent, update = [], c.update
+    c.update = lambda *a: (sent.append(update(*a)), sent[-1])[1]
+    return drive(c, np.vstack([bend, out]), seconds), sent
+
+
+@pytest.mark.parametrize("side", [1.0, -1.0])
+def test_backs_up_in_a_bend_it_cannot_make_in_one_go(side):
+    wide, plain = drive_hairpin(side, back=False)
+    close, sent = drive_hairpin(side, back=True)
+    assert not any("BACK UP" in s.note for s in plain)  # off by default
+    assert any(s.speed < 0 and "BACK UP" in s.note for s in sent)
+    assert close < wide - 0.3
+    for a, b in zip(sent, sent[1:]):  # never straight from forward to backward or back: stand still in between
+        if "BACK UP" in a.note + b.note:
+            assert a.speed * b.speed >= 0
+        assert b.speed >= 0 or b.allow_reverse
+
+
+@pytest.mark.parametrize("line", [np.stack([np.zeros(200), np.arange(200) * 0.25], axis=1),
+                                  hairpin(1.0, 7.0, before=8.0)])
+def test_does_not_back_up_where_the_car_can_drive_on(line):
+    c = Controller(cfg(plan_back=True))
+    sent, update = [], c.update
+    c.update = lambda *a: (sent.append(update(*a)), sent[-1])[1]
+    drive(c, line, 5.0)
+    assert min(s.speed for s in sent) > 0
+
+
+def test_losing_the_line_cancels_a_back_up():
+    p = TurnPlanner(cfg(plan_back=True))
+    p._back, p.drive = ["back", 1.0, 2.5, 0.0, -2.5], -1
+    assert p.update(NOTHING, DT, 0.0) is None  # the lost-line recovery takes over
+    assert p._back is None and p.drive == 1
+
+
+def test_gives_up_backing_up_when_the_car_does_not_move():
+    c = Controller(cfg(plan_back=True))
+    c.set_speed_limit(36)
+    p, picture = c.planner, lane(hairpin(1.0, 1.2, before=1.5) - [0.0, c.cfg.axle_to_camera])
+    starts, before = 0, 1
+    for _ in range(500):  # 20 s of the same picture, whatever is commanded
+        c.update(picture, DT, 0.0)
+        p._progress = p._odo + p._ahead  # no progress
+        starts += p.drive == 0 and before == 1
+        before = p.drive
+    assert 1 <= starts <= c.cfg.plan_back_tries

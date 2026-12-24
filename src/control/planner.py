@@ -50,6 +50,8 @@ class TurnPlanner:
         # steering plans: wheel now / next / after that, as a share of full lock (- = left)
         a, b, c = np.linspace(-1, 1, 13), np.linspace(-1, 1, 9), np.linspace(-1, 1, 5)
         self._plans = np.array(np.meshgrid(a, b, c, indexing="ij")).reshape(3, -1).T
+        few = np.linspace(-1, 1, 7), np.linspace(-1, 1, 5), np.linspace(-1, 1, 5)  # to compare back-ups quickly
+        self._few_plans = np.array(np.meshgrid(*few, indexing="ij")).reshape(3, -1).T
         self.reset()
 
     def reset(self) -> None:
@@ -64,7 +66,15 @@ class TurnPlanner:
         self._target_speed = 0.0
         self._last = 0.0  # last steering decision (share of full lock)
         self._marks = np.empty((0, 2))  # dashes in the last picture (car frame), to measure the real speed
+        self.drive = 1  # 1 = forward, 0 = stand still (changing direction), -1 = back up
+        self._back = None  # back-up under way: [phase, steer share, h to go back, s in this phase, odometer goal]
+        self._trouble = 0  # pictures in a row in which a back-up would have helped
+        self._tries = 0
+        self._odo = 0.0  # h driven, backward counts minus
+        self._ahead = 0.0  # h that the commands on their way will still drive
+        self._progress = 0.0  # odometer when the last back-up began
         self._pace = 1.0  # real speed / expected speed (battery, floor): measured while driving
+        self._pace_back = 1.0  # the same when backing up
 
     # ------------------------------------------------------------------ public
     def sent(self, wheel: float, speed: float) -> None:
@@ -84,6 +94,7 @@ class TurnPlanner:
         self._measure_pace(lane, dt)
         self._remember(lane)
         if self.path is None:
+            self._back, self.drive = None, 1
             return None
         x, z, yaw, steer, speed = self._predict()
         line = _to_new_frame(self.path, x, z, yaw)
@@ -91,10 +102,16 @@ class TurnPlanner:
             self._blind += speed * dt
             if self._blind > cfg.memory_blind:  # ...for too long: it really is lost
                 self.path = None
+                self._back, self.drive = None, 1
                 return None
         else:
             self._blind = 0.0
         line = np.vstack([line, self._continue(line, 4.0, cfg.memory_bend)])
+        if cfg.plan_back:
+            backing = self._back_up(line, speed, dt)
+            if backing is not None:
+                self._last = backing
+                return self._wheel(backing), 1.0, (0.0, 0.0)
         u, busy = self._best_plan(self._swing_out(line), speed)
         self._last = u
         i = int(np.argmin(np.abs(np.hypot(*self.path.T) - self.cfg.lookahead)))
@@ -122,22 +139,29 @@ class TurnPlanner:
             c[0] -= dt
         while self._sent and self._sent[0][0] <= 0:
             _, self._steer, self._target_speed = self._sent.popleft()
-        target = self._target_speed
-        self._speed += (target * self._pace - self._speed) * min(1.0, dt / 0.3)
+        target = self._real(self._target_speed)
+        self._speed += (target - self._speed) * min(1.0, dt / 0.3)
+
+    def _real(self, speed: float) -> float:
+        return speed * (self._pace if speed >= 0 else self._pace_back)
 
     def _measure_pace(self, lane: LaneResult, dt: float) -> None:
         """How far did the dashes on the floor really come closer? (the last ones were already moved as expected)"""
         now = np.asarray(lane.dashes, float).reshape(-1, 2) + [0.0, self.cfg.axle_to_camera]
         now = now[now[:, 1] < 7.0]
         step = self._speed * dt
-        if len(now) >= 2 and len(self._marks) >= 2 and step > 0.08:
+        if len(now) >= 2 and len(self._marks) >= 2 and abs(step) > 0.08:
             v = now[:, None] - self._marks[None]
             k = np.hypot(*v.transpose(2, 0, 1)).argmin(axis=1)
             v = v[np.arange(len(now)), k]
             v = v[np.hypot(*v.T) < 0.35]
             if len(v) >= 2:
                 slip = -float(np.median(v[:, 1])) / step  # + = the car went further than expected
-                self._pace = float(np.clip(self._pace * (1.0 + 0.08 * np.clip(slip, -0.6, 0.6)), 0.5, 1.5))
+                change = 1.0 + 0.08 * np.clip(slip, -0.6, 0.6)
+                if step > 0:
+                    self._pace = float(np.clip(self._pace * change, 0.5, 1.5))
+                else:  # a back-up is short: learn faster
+                    self._pace_back = float(np.clip(self._pace_back * change ** 2, 0.3, 1.8))
         self._marks = now
 
     def _move(self, dt: float, turned: float | None) -> None:
@@ -148,6 +172,7 @@ class TurnPlanner:
         if turned is not None:  # the camera gyro knows better, but it can glitch: never more than the car can turn
             yaw = float(np.clip(math.radians(turned) * self.cfg.gyro_scale, -1.5 * most, 1.5 * most))
         d = self._speed * dt
+        self._odo += d
         x, z = d * math.sin(yaw / 2), d * math.cos(yaw / 2)
         if self.path is not None:
             self.path = _to_new_frame(self.path, x, z, yaw)
@@ -159,15 +184,18 @@ class TurnPlanner:
         x = z = yaw = 0.0
         steer, v, target, t = self._steer, self._speed, self._target_speed, 0.0
         queue = [tuple(c) for c in self._sent]
+        self._ahead = 0.0
         n = max(1, int(round(self.cfg.command_delay / 0.04)))
         h = self.cfg.command_delay / n
         for _ in range(n):
             while queue and queue[0][0] <= t:
                 _, steer, target = queue.pop(0)
-            v += (target * self._pace - v) * min(1.0, h / 0.3)
+            v += (self._real(target) - v) * min(1.0, h / 0.3)
             yaw += v * h * steer / float(self._radius(steer))
+            self._ahead += v * h
             x, z, t = x + v * h * math.sin(yaw), z + v * h * math.cos(yaw), t + h
-        return x, z, yaw, steer, max(v, target * self._pace)
+        self._rolling = v
+        return x, z, yaw, steer, max(v, self._real(target))
 
     # ------------------------------------------------------------------ the line
     def _remember(self, lane: LaneResult) -> None:
@@ -222,7 +250,8 @@ class TurnPlanner:
         if lane.mode != DASHED or seen is None:
             self._follow_solids(lane)
         k = 0
-        while k < len(self.path) and self.path[k, 1] < -2.0:  # forget what is well behind the car
+        behind = 5.0 if cfg.plan_back else 2.0  # backing up needs the road behind the car again
+        while k < len(self.path) and self.path[k, 1] < -behind:  # forget what is well behind the car
             k += 1
         self.path = self.path[k:]
         if len(self.path) < 4:
@@ -379,9 +408,59 @@ class TurnPlanner:
         fade = np.clip(((start - np.arange(len(line))) * STEP + 1.0) / 1.5, 0.0, 1.0)  # back on the line in the bend
         return line - out * fade[:, None] * across
 
-    def _best_plan(self, line: np.ndarray, speed: float) -> tuple[float, float]:
+    def _back_up(self, line: np.ndarray, speed: float, dt: float) -> float | None:
+        """Three-point turn: when no plan stays on the road, go back a little and try again from there.
+
+        No corner rules: imagine a few back-ups (how far, which wheel), plan forward from the end of each, and take
+        one only if that is clearly better than driving on. -> steering share while it lasts, None = drive forward."""
+        cfg, here = self.cfg, self._odo + self._ahead
+        if self._back is not None:
+            b = self._back
+            b[3] += dt
+            if b[0] == "stop" and b[3] >= 0.2 and abs(self._rolling) < 0.4:
+                b[0], b[3], b[4] = "back", 0.0, here - b[2]
+            if b[0] == "back" and (here + 0.3 * self._rolling <= b[4] or b[3] > 3.0):  # it still rolls ~0.3 s
+                b[0], b[3] = "turn", 0.0
+            if b[0] == "turn":  # standing: put the wheels where the way forward needs them
+                b[1] = self._best_plan(line, 0.0)[0]
+                if b[3] >= 0.2 and abs(self._rolling) < 0.4:
+                    self._back, self.drive = None, 1
+                    return None
+            self.drive = -1 if b[0] == "back" else 0
+            return b[1]
+        self.drive = 1
+        if here - self._progress > cfg.plan_length:
+            self._tries = 0
+        self._best_plan(line, speed, self._few_plans)
+        now = self._plan_worst
+        if now < cfg.plan_back_from or self._tries >= cfg.plan_back_tries:
+            self._trouble = 0
+            return None
+        best = None
+        for share in (-1.0, 0.0, 1.0):
+            for length in (1.5, 2.5, 3.5):
+                turn = -share / float(self._radius(share))  # rad per h driven backward
+                yaw = turn * length
+                x, z = (0.0, -length) if share == 0 else ((math.cos(yaw) - 1) / turn, -math.sin(yaw) / turn)
+                there = _to_new_frame(line, x, z, yaw)
+                side = float(np.hypot(*(there - [0.0, 0.0]).T).min())  # the rear must stay on the road too
+                if side > cfg.road_half_width:
+                    continue
+                self._best_plan(there, 0.0, self._few_plans)
+                score = max(self._plan_worst, side) + 0.05 * length
+                if best is None or score < best[0]:
+                    best = (score, share, length)
+        helps = best is not None and best[0] < now - cfg.plan_back_gain
+        self._trouble = self._trouble + 1 if helps else 0
+        if self._trouble < cfg.plan_back_frames:
+            return None
+        self._trouble, self._tries, self._progress = 0, self._tries + 1, here
+        self._back, self.drive = ["stop", best[1], best[2], 0.0, 0.0], 0
+        return best[1]
+
+    def _best_plan(self, line: np.ndarray, speed: float, plans: np.ndarray | None = None) -> tuple[float, float]:
         cfg = self.cfg
-        plans, line = self._plans, line[::2].astype(np.float32)
+        plans, line = self._plans if plans is None else plans, line[::2].astype(np.float32)
         ds = max(0.5, cfg.plan_length / 16)
         n = int(round(cfg.plan_length / ds))
         first = max(1, int(round(max(cfg.plan_first, speed * 0.2) / ds)))
@@ -402,5 +481,7 @@ class TurnPlanner:
         cost += np.where(known.any(axis=1), 0.0, 1e3)
         cost += cfg.plan_smooth * ((plans[:, 0] - self._last) ** 2 + 0.5 * (plans[:, 1] - plans[:, 0]) ** 2)
         cost += cfg.plan_effort * (plans ** 2).sum(axis=1)
-        best = plans[int(np.argmin(cost))]
+        i = int(np.argmin(cost))
+        best = plans[i]
+        self._plan_worst = float(np.where(known[i], d[i], 0.0).max())  # h from the middle line
         return float(best[0]), float(np.abs(best[:2]).max())

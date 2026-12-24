@@ -777,4 +777,29 @@ centre to middle line; the car's side reaches the solid line at ~3 cm, its centr
   `--swing` with the present view started too late.
 - A search over whole sequences of steering (several versions) was not better than the present planner with the present view: dropped.
 - With a perfect line every run finished the lap. The car does not, so on the car the seen / remembered line is part of the failure, not only the circles.
-- Options: a short back-up in the bend (only if reversing is allowed), or remembering the road from the previous lap (needs a first lap). Neither is built.
+- Options: a short back-up in the bend (only if reversing is allowed), or remembering the road from the previous lap (needs a first lap). The back-up is built, see below.
+
+### `--back-up`: short back-up in a tight bend (2026-12-24, built and calculated, not driven yet)
+
+Reversing, choosing the direction and touching the line are allowed in the competition. When the best forward plan leaves the middle line by more than
+1.3 h (4 cm), the planner imagines short back-ups (1.5 / 2.5 / 3.5 h; wheel left, straight, right), plans forward again from the end of each, and takes the
+best one only if it is at least 0.5 h better, 3 pictures in a row. Stop, back up, stop and turn the wheels, drive on. At most 3 tries without
+progress. No corner rules and nothing about this board.
+
+Calculation on the board's real shape (perfect line seen 8 h ahead, delay 0.28 s, limit 36 %, 3-4 starts):
+
+| circles right / left | | laps | centre outside the road | time per lap |
+|---|---|---|---|---|
+| 11.7 / 16.8 cm | without | 4/4 | 4.8 % | 21 s |
+| 11.7 / 16.8 cm | with | 4/4 | 0.9 % | 40 s |
+| 13.4 / 19.2 cm (15 % wider) | without | 0/4 | - | - |
+| 13.4 / 19.2 cm | with | 4/4 | 4.1 % | 47 s |
+
+If the car really reverses at 0.7 or 1.4 x the expected speed it still works; at 0.4 x with the wider circles 2/3; if it does not move backward, 0/3.
+
+**The car hardly reversed until now.** Image motion of the floor: at -30 % straight 0-0.5 h/s, on the hairpin board (`20261221-202519`, frames
+1166-1236) nothing for 3 s; -40 % by hand 0-0.6 h/s. The course's reverse bytes give much less power than the same % forward. The car's file now has
+`throttle_reverse_min` 0x78 / `_full` 0x58 = as strong as forward. To check on the car. This also makes the lost-line recovery stronger.
+
+Replay of today's drives: on the hairpin board it would have started before the bends the car missed (`174812` frame 476, `175705` 468, 551, 1501,
+1849); on the white board (`184744`, 485 frames) never. The image simulator was not run (car at the track).
