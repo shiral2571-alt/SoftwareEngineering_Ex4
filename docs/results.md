@@ -848,3 +848,11 @@ The detector found them in only 16-29 % of the pictures and offered the solid li
 
 Course videos are not affected. The exit of try 1 (memory slipped to the strip between the roads after the left corner) is not solved separately.
 Replay only; not driven yet.
+
+### Hairpin board: three laps in a row, two minutes without a hand (2026-12-24, `20261224-202607_car`, `--max-speed 36 --back-up`)
+
+With `min_line_contrast = 20`. Drive frames 339-3328 (120 s), stopped by hand on the board. Laps from the video above: **35.7, 40.8, 42.3 s**, 14
+back-ups, never off the board. Centre more than 6 cm from the middle line about 18 % of the time, up to ~2-3 cm beyond the solid line (after both
+hairpins, left corner, once the top right corner); seconds 4-10 not measured (phone moved, tracking failed). The bottom right corner, where the
+three tries at 20:10 failed, was driven three times without leaving the road.
+Slower than the drive at 20:03 (28.2 + 27.4 s, 7 back-ups): most time goes into extra back-ups on the road between the hairpins.

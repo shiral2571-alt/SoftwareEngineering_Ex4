@@ -128,7 +128,8 @@ Next steps, in order:
    next bend known ~14 h ahead and a wide entry; the camera gives ~8 h. A smarter search alone did not help. **Allowed by the rules (2026-12-24): reversing,
    choosing the direction, touching the line.** `run_car.py --back-up` (`[control] plan_back`, off by default) = short back-up in a bend the car cannot
    make in one go: calculation 40 s per lap, robust to wider circles. **Works: 2 laps in a row, 28.2 + 27.4 s (20:03, `--max-speed 36 --back-up`, clockwise).** Three more tries at 20:10: one lap (~34 s), then off;
-   light on the ink hid the dashes of the long straight -> `min_line_contrast = 20` in the car's file (**not driven yet**). First check with M + S that the car really reverses
+   light on the ink hid the dashes of the long straight -> `min_line_contrast = 20` in the car's file; with it
+   **3 laps in a row, 120 s without a hand (20:26): 35.7, 40.8, 42.3 s**. First check with M + S that the car really reverses
    (new `throttle_reverse_*` bytes in the car's file; the old ones hardly moved it). Details: docs/results.md, last section.
    A car that crawls = empty battery, charge it.
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
@@ -154,7 +155,7 @@ Numbers, root causes and what was tried and dropped: docs/results.md, last secti
 - [x] Stage 6 – phone web app (`run_web.py`): Start/Stop, speed limit, live MJPEG view, status; records each
   Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
 - [~] Stage 7 – real car: turn planner drove the easy board for 62 s without a stop, ~5.5 laps (2026-12-23, one run); white board
-  ~3 laps clockwise at 30 % (20:59), hairpin board 2 laps in 55.6 s with `--back-up` (2026-12-24, one run). Still: repeat runs, choose race speed, demo, submit Sunday.
+  ~3 laps clockwise at 30 % (20:59), hairpin board with `--back-up` 2 laps in 55.6 s, later 3 laps in 119 s (2026-12-24). Still: repeat runs, choose race speed, demo, submit Sunday.
 
 Decisions so far:
 - **Turn planner (2026-12-23)** replaces all corner / sharp / hairpin rules when `[control] planner` is on (per car in `cars/*.toml`).
