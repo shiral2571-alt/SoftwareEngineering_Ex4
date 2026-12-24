@@ -8,6 +8,7 @@ import pytest
 
 from src.config import ControlConfig
 from src.control.controller import Controller
+from src.control.planner import TurnPlanner, _resample
 from src.vision.lane_detector import DASHED, EDGES, HOLD, LOST, LaneResult
 
 DT = 0.04
@@ -287,3 +288,28 @@ def test_a_slow_car_keeps_enough_power_in_a_turn_but_never_exceeds_the_limit(lim
     speeds = [c.update(corner(at=2.5), DT, 0.0).speed for _ in range(20)]
     assert max(speeds) <= limit
     assert min(speeds) == pytest.approx(slowest, abs=0.6)
+
+
+def hairpin(side, radius, before=5.0):
+    t = np.linspace(0, math.pi, 40)
+    bend = np.stack([side * radius * (1 - np.cos(t)), before + radius * np.sin(t)], axis=1)
+    return _resample(np.vstack([[0.0, 0.0], bend]))
+
+
+@pytest.mark.parametrize("side", [1.0, -1.0])
+def test_swing_enters_a_tight_bend_from_its_outside_only_when_switched_on(side):
+    line = hairpin(side, 2.0)
+    assert TurnPlanner(cfg())._swing_out(line) is line  # off by default
+    p = TurnPlanner(cfg(plan_swing=1.2))
+    moved = p._swing_out(line)
+    assert moved[4, 0] == pytest.approx(-side * 1.2, abs=0.05)  # the straight before the bend: to the outside
+    assert np.allclose(moved[-8:], line[-8:])  # the bend itself stays
+    assert p._swing_out(line[:-18])[4, 0] == pytest.approx(-side * 1.2, abs=0.05)  # its far end flickers: goes on
+    p.reset()
+    wide = hairpin(side, 7.0)
+    assert np.allclose(p._swing_out(wide), wide)  # the car can follow this one
+    assert np.allclose(p._swing_out(straight_points()), straight_points())
+
+
+def straight_points():
+    return np.stack([np.zeros(30), np.arange(30) * 0.25], axis=1)

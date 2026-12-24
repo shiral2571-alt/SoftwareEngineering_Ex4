@@ -694,3 +694,17 @@ On the recorded good drives the easy board is unchanged and the white board chan
 
 Tried and dropped: `--turn-min 33` on this board (33 % in turns: 5/12 -> 1/12 in the simulator), telling the planner about the braking in turns,
 a longer guessed bend (`memory_bend` 3 and 5), keeping the end of the memory in the hairpin.
+
+### Hairpin board on the car with `memory_jump_frames` 25: still fails; `--swing` (2026-12-24, `20261224-174812_car`)
+
+Clockwise, `--max-speed 36`. First try (frames 310-781, filmed from above): through the right hairpin, out of it over the outer line, back on the
+road just before the left corner, corner missed, onto the next road, off the board at its next left corner. No full lap.
+
+Cause: the car entered the hairpin on the middle line. Its circle (11.6 cm) is 3 cm larger in radius than the bend (8.6 cm), so it comes out
+~6 cm too wide, on the outer line. The planner looks 8 h (25 cm) ahead, the hairpin is 27 cm long: it cannot know that a wide entry pays.
+
+`--swing H` (`plan_swing`, **off by default**): the straight before a bend tighter than the car's circle is moved up to H to the outside.
+Geometry check without pictures (perfect line, real circles, not the simulator): largest distance from the middle line in the hairpin
+6.1 -> 5.1 cm, in the left corner after it 5.2 -> 4.2 cm, if the bend is seen 9 h ahead; seen 7.5 h ahead only 6.5 -> 6.1 cm. A longer look ahead
+(`plan_length` 12, 14) was worse. Replay of the failed entry: it starts steering out at frame 345, 1 s before full lock.
+**Not simulated (track rule) and not driven.** On the easy and white boards it would act in 20-25 % of the pictures, so do not use it there untested.

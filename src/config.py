@@ -169,6 +169,7 @@ class ControlConfig:
     plan_edge: float = 0.9  # h from the middle line where the car's side reaches the solid line
     plan_edge_cost: float = 4.0
     plan_smooth: float = 0.05  # cost of moving the wheel
+    plan_swing: float = 0.0  # h: enter a bend tighter than the car's circle up to this far from its outside; 0 = off
     plan_effort: float = 0.01  # cost of turning at all
     plan_turn_speed: float = 0.83  # x the limit at full lock...
     plan_turn_min: float = 0.0  # ...but not below this % (or the limit); 0 = off. At 25 % our car often stands still in a turn

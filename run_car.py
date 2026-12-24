@@ -57,6 +57,9 @@ def main() -> None:
                     help="steer with the old corner rules instead of the turn planner (to compare on the track)")
     ap.add_argument("--turn-min", type=float, metavar="SPEED",
                     help="turn planner: do not slow below this %% in turns (never above --max-speed); try 33")
+    ap.add_argument("--swing", type=float, metavar="H",
+                    help="turn planner: enter bends tighter than the car's circle from the outside, up to H camera "
+                         "heights (1 = 3.2 cm); try 1.2 on the hairpin board")
     ap.add_argument("--steer-range", type=int, metavar="N",
                     help="test: steering bytes at full lock = 128 -/+ N (now 64, most 127): does the car turn tighter? "
                          "Measure in manual mode (M); the planner still expects the old circles")
@@ -70,6 +73,8 @@ def main() -> None:
         cfg.control.planner = False
     if args.turn_min is not None:
         cfg.control.plan_turn_min = args.turn_min
+    if args.swing is not None:
+        cfg.control.plan_swing = args.swing
     print("Steering: " + ("turn planner" if cfg.control.planner else "old corner rules"))
     car = cfg.car
     if args.steer_range is not None:
