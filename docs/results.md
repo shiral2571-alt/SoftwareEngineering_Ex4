@@ -730,3 +730,10 @@ side reaches the solid line at ~3, its centre at 6), bend seen 9 h ahead, hairpi
 
 This is a simple model, and it is stricter than the simulator, which got around with a perfect line (8/8, 2.6 % of the time outside). Both agree
 that the board is at the edge of what the car can do now. Circles of ~10 cm would make it easy: measure `--steer-range 96`, then 127.
+
+### `--steer-range 96`, left circle: not usable (2026-12-24, `20261224-182300_car`)
+
+Full left at 33 % on the board for 12 s (frames 869-1171), filmed from above: about 25 cm driven and ~27 deg turned, so ~2 cm/s on a circle of
+~50 cm. With the normal range the same day: 16 cm/s, 16.7 cm. In the air the front wheel also moved clearly to the right but hardly to the left.
+Two possible causes, not separated yet: an almost empty battery, or the byte 0x20 being too far for the left side (steering motor blocked).
+Next: charge, then the left circle with the normal range, then with 96. Until then keep the normal range; the car's file is unchanged.
