@@ -816,3 +816,15 @@ at frame 1529, already beside the road, went to and fro there for ~8 s, then cro
 New calculation with the camera's field of view, solid lines, noise and missing dashes (the first one assumed the line is always seen). Start points
 on the bottom straight, 6 each, reverse speed 0.35: with back-up 6/6 laps (33 s, centre off the road 3.4 % of the time), circles 15 % wider 6/6 (38 s,
 7.3 %). Without back-up 2/5 and 3/5. If the real reverse speed is 0.25: 5/6 and 2/6; 0.5: 6/6 and 4/6. Not driven yet with these values.
+
+### Hairpin board: two laps in a row (2026-12-24, `20261224-200338_car`, `--max-speed 36 --back-up`, clockwise)
+
+First laps on this board, with the corrected back-up (commit 94c8908). Filmed from above; every 6th frame registered to the board and the car's position
+measured: **lap 1 28.2 s, lap 2 27.4 s, both without a hand on the car (2 laps in 55.6 s)**, with 7 back-ups. The recorded drive starts at frame 218; the
+video begins at about frame 545.
+- Car centre more than 6 cm from the middle line (= beyond the solid line) 14.5 % of the time, at most 8.4 cm: mostly after the bottom left hairpin
+  (video 8-14 s and 38-41 s). Accuracy about 0.5 cm.
+- End, third lap (frames 1912-1984): just before the top right corner the seen line hooked to the left for a few pictures (dashes joined to the solid
+  line), the car steered left (Wheel 20-27 %), entered the right corner wide and left over the outer line. The lost-line recovery backed up and
+  found the line again (frame 2048); then the drive was stopped.
+- One drive only: repeat before changing anything. Candidate fix if it happens again: ignore a sudden hook at the far end of the seen line.
