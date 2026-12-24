@@ -128,7 +128,8 @@ Next steps, in order:
    too far for the left side). **Next: charge, film the left circle with the normal range, then with 96.**
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
    three sharp right corners at 19:43. Ask the lecturer whether touching the line counts as leaving the lane.
-3. White board: **works clockwise at 30 %** (~3 laps, never on a solid line). Fails counter-clockwise. Try 40 %.
+3. White board: **works clockwise at 30 %** (~3 laps, never on a solid line). Fails counter-clockwise.
+   40 %: one lap in ~14.5 s, ~1 s on the outer line at the right end (2026-12-24). Try 35 % for a full minute.
 4. Choose the race speed, record the demo, README/results/conclusions, submit. Quit `run_car.py` with `Q`, or the recording breaks.
 Open: on the easy board the car almost stood still for ~2 s in one corner every lap (bump, or too little power at full lock?).
 Always drive clockwise if the direction is free: left-hand corners are the weak side on every board.

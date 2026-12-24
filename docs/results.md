@@ -737,3 +737,9 @@ Full left at 33 % on the board for 12 s (frames 869-1171), filmed from above: ab
 ~50 cm. With the normal range the same day: 16 cm/s, 16.7 cm. In the air the front wheel also moved clearly to the right but hardly to the left.
 Two possible causes, not separated yet: an almost empty battery, or the byte 0x20 being too far for the left side (steering motor blocked).
 Next: charge, then the left circle with the normal range, then with 96. Until then keep the normal range; the car's file is unchanged.
+
+### White board clockwise at 40 % (2026-12-24, `20261224-184744_car`)
+
+18.5 s without a stop (frames 520-982, stopped by hand), first drive here with `memory_jump_frames` 25: one full lap in ~14.5 s, filmed from above.
+Between the lines everywhere except the right end of the board, where the car was on the outer line for ~1 s (video 10.1-11.0 s) and came back
+by itself. At 30 % (2026-12-23) it was never on a solid line. One lap only: repeat for a full minute.
