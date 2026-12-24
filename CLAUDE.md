@@ -122,10 +122,10 @@ Details with frame numbers: docs/results.md, last section. It is ON for our car 
 `run_car.py --old-rules` = the previous code. The recordings are not in git (the repo is public, people are visible): Raz gives them to Shiral on an external drive, with
 `recordings/HANDOFF.md` = detailed guide (what to do next, what was tried, which video belongs to which drive, analysis scripts). Read it if it exists.
 Next steps, in order:
-1. **Hairpin board** (branch `fix/line-memory-hairpins`): `memory_jump_frames` 25 driven 2026-12-24 at 36 %: still fails - leaves the right hairpin
-   over the outer line (entered on the middle, circle wider than the bend), then misses the left corner. Next: `--max-speed 36 --swing 1.2`
-   **clockwise** (enters from the outside; off by default, not simulated or driven yet), without `--turn-min`. Circles: right 11.6 cm,
-   left 16.7 cm. Then test `--steer-range 96 / 127` by hand (M): tighter circles would help most.
+1. **Hairpin board** (branch `fix/line-memory-hairpins`): still no lap (2026-12-24, 36 %, clockwise). Leaves the right hairpin on/over the outer line, then
+   misses the left corner 11 cm later. `--swing 1.2` (wide entry) helped once, hurt twice: leave it off. The circles (right 11.6, left 16.7 cm) are too
+   wide for this board; ~10 cm would do. **Next: measure the circles with `--steer-range 96`, then 127** (manual, M; wheels in the air first), then put
+   `steer_*` bytes and `turn_radius_*` in the car's file.
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
    three sharp right corners at 19:43. Ask the lecturer whether touching the line counts as leaving the lane.
 3. White board: **works clockwise at 30 %** (~3 laps, never on a solid line). Fails counter-clockwise. Try 40 %.

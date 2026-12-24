@@ -704,7 +704,29 @@ Cause: the car entered the hairpin on the middle line. Its circle (11.6 cm) is 3
 ~6 cm too wide, on the outer line. The planner looks 8 h (25 cm) ahead, the hairpin is 27 cm long: it cannot know that a wide entry pays.
 
 `--swing H` (`plan_swing`, **off by default**): the straight before a bend tighter than the car's circle is moved up to H to the outside.
-Geometry check without pictures (perfect line, real circles, not the simulator): largest distance from the middle line in the hairpin
-6.1 -> 5.1 cm, in the left corner after it 5.2 -> 4.2 cm, if the bend is seen 9 h ahead; seen 7.5 h ahead only 6.5 -> 6.1 cm. A longer look ahead
-(`plan_length` 12, 14) was worse. Replay of the failed entry: it starts steering out at frame 345, 1 s before full lock.
-**Not simulated (track rule) and not driven.** On the easy and white boards it would act in 20-25 % of the pictures, so do not use it there untested.
+Geometry check without pictures (not the simulator): see the table in the next section; the first version of it assumed a too long straight between
+the hairpin and the left corner and was too optimistic. A longer look ahead (`plan_length` 12, 14) was worse. Replay of the failed entry: it starts
+steering out at frame 345, 1 s before full lock.
+**Not simulated (track rule).** On the easy and white boards it would act in 20-25 % of the pictures, so do not use it there untested.
+
+### `--swing 1.2` on the car: no lap, the circles are the limit (2026-12-24, `20261224-175705_car`)
+
+Clockwise, `--max-speed 36`, three tries, filmed from above:
+1. (frames 85-701) Enters the hairpin from the outside, leaves it on the outer line (before: over it), still misses the left corner, next road, off the board.
+2. (1347-1540) Still held to the outside when the bottom right corner came, went straight on and off the board.
+3. (1840-2115) Top hairpin: seen late, steered out (Wheel 0 at frame 1968) when it should have turned in; off the board.
+
+So it helped a little once and hurt twice. **Do not use `--swing` now**; if it is used again it must not start this close to a bend.
+
+Geometry with the real ~3.5 h (11 cm) between the hairpin and the left corner, perfect line, largest distance from the middle line (cm; the car's
+side reaches the solid line at ~3, its centre at 6), bend seen 9 h ahead, hairpin / left corner:
+
+| circles right / left | without swing | with swing 1.2 |
+|---|---|---|
+| 11.6 / 16.7 (now) | 6.4 / 8.4 | 5.2 / 7.5 |
+| 11.6 / 11.6 | 6.2 / 7.3 | 4.7 / 5.9 |
+| 10 / 10 | 2.8 / 3.6 | 2.0 / 2.8 |
+| 8.6 / 8.6 | 1.8 / 1.9 | 1.9 / 1.8 |
+
+This is a simple model, and it is stricter than the simulator, which got around with a perfect line (8/8, 2.6 % of the time outside). Both agree
+that the board is at the edge of what the car can do now. Circles of ~10 cm would make it easy: measure `--steer-range 96`, then 127.
