@@ -74,7 +74,7 @@ class TurnPlanner:
         self._ahead = 0.0  # h that the commands on their way will still drive
         self._progress = 0.0  # odometer when the last back-up began
         self._pace = 1.0  # real speed / expected speed (battery, floor): measured while driving
-        self._pace_back = 1.0  # the same when backing up
+        self._pace_back = self.cfg.plan_back_pace  # the same when backing up
 
     # ------------------------------------------------------------------ public
     def sent(self, wheel: float, speed: float) -> None:
@@ -161,7 +161,7 @@ class TurnPlanner:
                 if step > 0:
                     self._pace = float(np.clip(self._pace * change, 0.5, 1.5))
                 else:  # a back-up is short: learn faster
-                    self._pace_back = float(np.clip(self._pace_back * change ** 2, 0.3, 1.8))
+                    self._pace_back = float(np.clip(self._pace_back * change ** 2, 0.2, 1.5))
         self._marks = now
 
     def _move(self, dt: float, turned: float | None) -> None:
@@ -419,7 +419,7 @@ class TurnPlanner:
             b[3] += dt
             if b[0] == "stop" and b[3] >= 0.2 and abs(self._rolling) < 0.4:
                 b[0], b[3], b[4] = "back", 0.0, here - b[2]
-            if b[0] == "back" and (here + 0.3 * self._rolling <= b[4] or b[3] > 3.0):  # it still rolls ~0.3 s
+            if b[0] == "back" and (here + 0.3 * self._rolling <= b[4] or b[3] > 2.5):  # it still rolls ~0.3 s
                 b[0], b[3] = "turn", 0.0
             if b[0] == "turn":  # standing: put the wheels where the way forward needs them
                 b[1] = self._best_plan(line, 0.0)[0]
@@ -432,7 +432,8 @@ class TurnPlanner:
         if here - self._progress > cfg.plan_length:
             self._tries = 0
         self._best_plan(line, speed, self._few_plans)
-        now = self._plan_worst
+        now, out = self._plan_worst, self._plan_out
+        off = float(np.hypot(*line.T).min())
         if now < cfg.plan_back_from or self._tries >= cfg.plan_back_tries:
             self._trouble = 0
             return None
@@ -444,13 +445,13 @@ class TurnPlanner:
                 x, z = (0.0, -length) if share == 0 else ((math.cos(yaw) - 1) / turn, -math.sin(yaw) / turn)
                 there = _to_new_frame(line, x, z, yaw)
                 side = float(np.hypot(*(there - [0.0, 0.0]).T).min())  # the rear must stay on the road too
-                if side > cfg.road_half_width:
+                if side > max(cfg.road_half_width, off + 0.2):  # (if it is off the road already: not further away)
                     continue
                 self._best_plan(there, 0.0, self._few_plans)
-                score = max(self._plan_worst, side) + 0.05 * length
+                score = self._plan_out + 0.02 * length
                 if best is None or score < best[0]:
                     best = (score, share, length)
-        helps = best is not None and best[0] < now - cfg.plan_back_gain
+        helps = best is not None and best[0] < (1.0 - cfg.plan_back_gain) * out
         self._trouble = self._trouble + 1 if helps else 0
         if self._trouble < cfg.plan_back_frames:
             return None
@@ -484,4 +485,6 @@ class TurnPlanner:
         i = int(np.argmin(cost))
         best = plans[i]
         self._plan_worst = float(np.where(known[i], d[i], 0.0).max())  # h from the middle line
+        beyond = np.where(known[i], np.maximum(0.0, d[i] - cfg.plan_edge), 0.0)
+        self._plan_out = float(beyond.sum() / max(known[i].sum(), n // 3))  # how much of it is off the road
         return float(best[0]), float(np.abs(best[:2]).max())

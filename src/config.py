@@ -174,8 +174,9 @@ class ControlConfig:
     # Back up in a bend the car cannot make in one go (run_car.py --back-up). Off by default.
     plan_back: bool = False
     plan_back_from: float = 1.3  # h: the best plan leaves the middle line this far -> look for a back-up that helps...
-    plan_back_gain: float = 0.5  # h: ...and do it only if the plan after it stays this much closer
+    plan_back_gain: float = 0.4  # ...and do it only if the plan after it is off the road this much less (share)
     plan_back_frames: int = 3  # pictures in a row, so one wrong picture does not stop the car
+    plan_back_pace: float = 0.35  # real / expected speed backward (car 2026-12-24, filmed from above: 6 back-ups, 0.27-0.48)
     plan_back_tries: int = 3  # back-ups without plan_length of progress; then drive on (never back and forth for ever)
     plan_turn_speed: float = 0.83  # x the limit at full lock...
     plan_turn_min: float = 0.0  # ...but not below this % (or the limit); 0 = off. At 25 % our car often stands still in a turn

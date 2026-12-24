@@ -803,3 +803,16 @@ If the car really reverses at 0.7 or 1.4 x the expected speed it still works; at
 
 Replay of today's drives: on the hairpin board it would have started before the bends the car missed (`174812` frame 476, `175705` 468, 551, 1501,
 1849); on the white board (`184744`, 485 frames) never. The image simulator was not run (car at the track).
+
+### `--back-up` on the car: it backs up, but too late and too little (2026-12-24, `20261224-194751_car`, limit 36 %)
+
+No lap. Filmed from above, car position followed on the board: it left the right hairpin over the outer line (~frame 1445), started the first back-up only
+at frame 1529, already beside the road, went to and fro there for ~8 s, then crossed to another road and left the board. Two causes:
+1. **Too late.** The back-ups were compared by the largest distance from the line, which contains the place where the car already stands, so no back-up
+   looked better. Now: by how much of the plan is off the road (`plan_back_gain` 0.4 = 40 % less). Replay: starts at frame 1448, in the hairpin
+   (`174812`: 418 instead of 476); on the white board still never.
+2. **Too little.** Backward the car does only 0.27-0.48 of the expected distance (6 back-ups measured from above). `plan_back_pace` = 0.35.
+
+New calculation with the camera's field of view, solid lines, noise and missing dashes (the first one assumed the line is always seen). Start points
+on the bottom straight, 6 each, reverse speed 0.35: with back-up 6/6 laps (33 s, centre off the road 3.4 % of the time), circles 15 % wider 6/6 (38 s,
+7.3 %). Without back-up 2/5 and 3/5. If the real reverse speed is 0.25: 5/6 and 2/6; 0.5: 6/6 and 4/6. Not driven yet with these values.

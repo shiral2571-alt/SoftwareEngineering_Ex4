@@ -127,7 +127,7 @@ Next steps, in order:
    mechanical limit (`--steer-range 96` does not help), but a path exists: at most ~3.4 cm from the middle line, with no spare room. It needs the
    next bend known ~14 h ahead and a wide entry; the camera gives ~8 h. A smarter search alone did not help. **Allowed by the rules (2026-12-24): reversing,
    choosing the direction, touching the line.** `run_car.py --back-up` (`[control] plan_back`, off by default) = short back-up in a bend the car cannot
-   make in one go: calculation 40 s per lap, robust to wider circles; **not driven yet**. First check with M + S that the car really reverses
+   make in one go: calculation 40 s per lap, robust to wider circles. First drive 19:47: no lap, backed up too late and too little; both corrected, **not driven yet since**. First check with M + S that the car really reverses
    (new `throttle_reverse_*` bytes in the car's file; the old ones hardly moved it). Details: docs/results.md, last section.
    A car that crawls = empty battery, charge it.
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
