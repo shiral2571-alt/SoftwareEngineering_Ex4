@@ -132,6 +132,7 @@ def test_one_wrong_picture_is_ignored_but_a_steady_new_line_is_followed():
     c = Controller(cfg())
     warm_up(c, straight())
     assert abs(c.update(straight(2.5), DT, 0.0).wheel - 50) < 10
+    assert abs(warm_up(c, straight(2.5), frames=c.cfg.memory_jump_frames - 5).wheel - 50) < 10  # the next road, seen for a while
     assert warm_up(c, straight(2.5), frames=12).wheel > 60
 
 

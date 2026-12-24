@@ -667,3 +667,30 @@ No clear winner, so `plan_turn_min` is off by default; compare on the car. What 
 
 Tried and dropped: correcting the remembered line with the speed told by the gyro (sim 11/12 -> 10/12, outside 0.2 -> 5.3 %); measuring the speed
 from the floor picture (said "standing" while the car drove straight at 40 %).
+
+### Hairpin board: measured circles and slower replacement of the memory (2026-12-24, `20261224-171828_car`)
+
+**Turning circles at 33 % on the board**, filmed from above, every frame registered to one picture, scale = road width 12 cm (rear axle):
+**right 11.6 cm, left 16.7 cm**. The car's file (11.8 and 17) is right; "both equal" from the floor video of 2026-12-23 was wrong.
+Both turn ~55 deg/s, so the car is slower in the right turn (11 against 16 cm/s; straight ~18 expected).
+
+"Full lock" sends the bytes 0x40..0xC0, copied from the course's example; the byte allows 0x00..0xFF. `run_car.py --steer-range N` tests whether
+the car turns tighter with more. Not measured yet.
+
+**The car can drive this board:** with a perfect line the simulator (these circles, braking in turns) finishes 8/8 clockwise. The memory was the
+problem: after a left-hand corner it was still right, but the dashes of the next road, seen for 5 frames, replaced it.
+`memory_jump_frames` 5 -> 25 (one second). Simulator, limit 33 %, clockwise, 26 s, start points not used for tuning:
+
+| | 5 frames | 25 frames | 40 frames |
+|---|---|---|---|
+| hairpins 33 % (starts 1000-1022) | 2/12 | 9/12 | - |
+| hairpins 33 % (starts 1100-1122) | 5/12 | 10/12 | 11/12 |
+| hairpins 36 % (starts 1100-1122) | - | 10/12 | 11/12 |
+| easy 50 %, white 40 % | - | 12/12, 6/6 | 12/12, 6/6 |
+
+25 and not 40: on the real recording of today 40 left the car without any line more often (11 against 3 of 481 pictures).
+On the recorded good drives the easy board is unchanged and the white board changes the wheel clearly in 2.9 % of the pictures.
+**Not driven yet. It does not explain the failure of 2026-12-23 (frames 5309-5780): there the memory was not replaced.**
+
+Tried and dropped: `--turn-min 33` on this board (33 % in turns: 5/12 -> 1/12 in the simulator), telling the planner about the braking in turns,
+a longer guessed bend (`memory_bend` 3 and 5), keeping the end of the memory in the hairpin.

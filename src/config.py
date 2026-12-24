@@ -159,7 +159,7 @@ class ControlConfig:
     gyro_scale: float = 1.0  # real turn / turn read by the camera gyro
     road_half_width: float = 1.83  # h, middle line to solid line (camera pictures of 2026-12-23: 3.66 h wide)
     memory_jump: float = 1.0  # h: a line this far from the remembered one is another line...
-    memory_jump_frames: int = 5  # ...unless it is seen this many frames in a row
+    memory_jump_frames: int = 25  # ...unless it is seen this many frames in a row (5: took the next road on the hairpin board)
     memory_trim: float = 1.0  # h: cut the start of the seen line where it is this far from the memory; 0 = off
     memory_gap: float = 6.0  # h past the end of the memory in which a solid line seen again continues it; 0 = off
     memory_blind: float = 3.0  # h driven past the end of the remembered line before it counts as lost

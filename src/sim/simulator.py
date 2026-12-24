@@ -114,7 +114,7 @@ class Simulator:
         db = cfg.steer_deadband  # toy-car dead zone: small commands do not turn the wheels
         eff = 0.0 if off <= db else (off - db) / (50.0 - db) * 50.0 if db < 50 else 0.0
         steer_target = math.radians(math.copysign(eff, wheel - 50.0) / 50.0 * cfg.max_steer_deg * side)
-        drag = cfg.turn_drag * (eff / 50.0) ** 1.4 * max(0.0, 45.0 - abs(speed))  # % of speed lost with turned wheels
+        drag = cfg.turn_drag * (eff / 50.0 * side) ** 1.4 * max(0.0, 45.0 - abs(speed))  # % of speed lost with turned wheels
         speed_target = math.copysign(max(0.0, abs(speed) - drag), speed) / 100.0 * cfg.max_speed
         n = 4
         h = dt / n
