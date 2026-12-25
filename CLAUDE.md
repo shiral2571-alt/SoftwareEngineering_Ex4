@@ -129,7 +129,9 @@ Next steps, in order:
    choosing the direction, touching the line.** `run_car.py --back-up` (`[control] plan_back`, off by default) = short back-up in a bend the car cannot
    make in one go: calculation 40 s per lap, robust to wider circles. **Works: 2 laps in a row, 28.2 + 27.4 s (20:03, `--max-speed 36 --back-up`, clockwise).** Three more tries at 20:10: one lap (~34 s), then off;
    light on the ink hid the dashes of the long straight -> `min_line_contrast = 20` in the car's file; with it
-   **3 laps in a row, 120 s without a hand (20:26): 35.7, 40.8, 42.3 s**. First check with M + S that the car really reverses
+   **3 laps in a row, 120 s without a hand (20:26): 35.7, 40.8, 42.3 s**.
+   **Team rule (2026-12-25): in bends a part of the car may cross the line a little, its centre may not** (it did 18 % of that drive).
+   Calculated: 30 % instead of 36 % nearly ends that at the same lap time -> next drive `--max-speed 30 --back-up` (**not driven yet**). First check with M + S that the car really reverses
    (new `throttle_reverse_*` bytes in the car's file; the old ones hardly moved it). Details: docs/results.md, last section.
    A car that crawls = empty battery, charge it.
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the

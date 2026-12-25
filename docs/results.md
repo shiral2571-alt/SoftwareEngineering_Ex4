@@ -856,3 +856,21 @@ back-ups, never off the board. Centre more than 6 cm from the middle line about 
 hairpins, left corner, once the top right corner); seconds 4-10 not measured (phone moved, tracking failed). The bottom right corner, where the
 three tries at 20:10 failed, was driven three times without leaving the road.
 Slower than the drive at 20:03 (28.2 + 27.4 s, 7 back-ups): most time goes into extra back-ups on the road between the hairpins.
+
+### Hairpin board: keeping the car's centre inside the solid lines (2026-12-25, calculation only, not driven)
+
+Team rule from now on: a part of the car may cross the line a little in a bend, **the car's centre may not**. In the 120 s drive at 36 % the centre was
+more than 6 cm from the middle line 17.8 % of the time (over 7 cm: 5.8 %, over 8 cm: 1.4 %), at the sharp corners and hairpins, partly while
+standing before a back-up. Closed-loop calculation on the board's real shape, 4 starts each, `--back-up`; share of the time over 6 cm:
+
+| Limit | reverse as measured (0.35) | same, circles 15 % wider | weaker reverse (0.25) |
+|---|---|---|---|
+| 36 % | 3.8 % | 7.5 % | 10.1 % |
+| 33 % | 4.1 % | 10.1 % | - |
+| 30 % | **0.6 %** | **3.3 %** | **2.0 %** |
+| 28 % | 0.3 % | 1.1 % | - |
+
+The lap time hardly changes (33 -> 34 s): fewer back-ups are needed. Next drive: `--max-speed 30 --back-up`.
+Risk the calculation does not contain: at a limit of 30 % the turns are driven at 25 %, where this car nearly stood still on 2026-12-23. If it stalls: 32 %.
+Tried and dropped: backing up earlier (`plan_back_from` 1.1 / 0.9, `plan_back_gain` 0.2: 6-7 %), `--turn-min 30` (3.3 %), more reverse power than the
+limit (no clear gain).
