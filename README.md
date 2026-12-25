@@ -4,9 +4,9 @@ Software Engineering course, Ex4. A small RC car with a WiFi camera on its roof 
 around a track: **no human in the loop**. Our computer watches the camera feed, finds the lane,
 and sends steering and speed commands in real time.
 
-> Status (2026-12-23): the real car drives the race-like track autonomously, ~3-4 laps per minute, but not every run is clean.
-> A new turn planner drives it cleanly in a simulator built from our car's measurements; it is not tested on the car yet
-> ([docs/results.md](docs/results.md)). Tight hairpins still fail. Live checklist: [CLAUDE.md](CLAUDE.md#status--decisions).
+> Status (2026-12-23): with the new turn planner the real car drove the race-like track for a minute without a stop, ~5.5 laps
+> (one run so far; [docs/results.md](docs/results.md)). A white board ended off the track after ~3.5 laps, tight hairpins still fail.
+> Live checklist: [CLAUDE.md](CLAUDE.md#status--decisions).
 
 ## The problem
 

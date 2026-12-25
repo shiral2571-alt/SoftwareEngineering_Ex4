@@ -4,8 +4,13 @@
 camera_horizon = 0.52
 camera_focal = 0.55
 steer_strength_left = 0.8
+# Light shining on the ink makes the dashes of the long straight grey: with 40 only 16-29 % of the pictures showed them, with 20 52-87 %
+min_line_contrast = 20
 throttle_min = 0x88
 throttle_full = 0xA8
+# Reverse as strong as forward: with the course values (0x7C, 0x60) the car hardly moved at -30..-40 % (recordings 12-21..12-24)
+throttle_reverse_min = 0x78
+throttle_reverse_full = 0x58
 steer_min = 10
 video_backend = "ffmpeg"
 rtsp_transport = "tcp"

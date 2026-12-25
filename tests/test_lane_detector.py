@@ -28,6 +28,15 @@ def test_follows_shifted_line(shift):
     assert abs(x_at(lane, 4) - shift) < 0.25
 
 
+@pytest.mark.parametrize("dash_len", [1.7, 1.9, 2.1])
+def test_long_dashes_of_the_white_board_are_dashes(dash_len):
+    """White board (car, 2026-12-23): dashes of 1.8-2.4 h were neither dash nor solid line, so the detector guessed."""
+    lane = LaneDetector(VisionConfig()).detect(track_frame(center_shift=-0.6, dash_len=dash_len, period=dash_len + 0.6))
+    assert lane.mode == DASHED
+    assert lane.num_dashes >= 3
+    assert abs(x_at(lane, 4) + 0.6) < 0.25
+
+
 def test_follows_curve():
     lane = LaneDetector(VisionConfig()).detect(track_frame(curve=0.03))
     assert lane.mode == DASHED

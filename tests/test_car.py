@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from src.car.link import CarLink
-from src.car.protocol import build_packet, command_packet, percent_to_bytes, stop_packet
+from src.car.protocol import build_packet, command_packet, percent_to_bytes, set_steer_range, stop_packet
 from src.car.video import LatestFrameSource
 from src.config import CarConfig
 
@@ -265,3 +265,12 @@ def test_steer_deadzone_test_writes_steer_min(car, tmp_path, monkeypatch):
     assert all(p[10] == 0x80 for _, p in car.packets)  # the car never drove (speed 0)
     steer = {p[9] for _, p in car.packets}
     assert max(steer) > 0x80 > min(steer)  # both sides were tried
+
+
+def test_steer_range_widens_both_sides_and_keeps_a_swapped_car_swapped():
+    c = CarConfig()
+    set_steer_range(c, 127)
+    assert (percent_to_bytes(0, 0, c)[0], percent_to_bytes(50, 0, c)[0], percent_to_bytes(100, 0, c)[0]) == (1, 128, 255)
+    c = CarConfig(steer_left=0xC0, steer_right=0x40)
+    set_steer_range(c, 500)  # never more than a byte can say
+    assert (c.steer_left, c.steer_right) == (255, 1)

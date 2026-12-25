@@ -115,18 +115,35 @@ replaying the recording (seconds) + `python -m pytest`, let the car test them, a
 after the session. Say clearly what was not simulated.
 
 ## NEXT (handoff for whoever continues - read first)
-**Deadline: submit + race on Sunday 2026-12-27 with this code.** The race track is probably like the easy pink board (no hairpins).
-**Turn planner built 2026-12-23 (`src/control/planner.py`, branch `feature/corner-planner`): NOT driven on the real car yet.**
-It is ON for our car (`planner = true` in `cars/WL_FPV_CAR_64898598.toml`); `run_car.py --old-rules` = the previous code.
+**Deadline: submit + race on Sunday 2026-12-27 with this code.** **The final competition is on the hairpin board** (user, 2026-12-24).
+**Turn planner (`src/control/planner.py`) is merged into main (PRs #20, #21) and drove the car on 2026-12-23, 19:43:** easy pink board 62 s without
+a stop, ~5.5 laps (40 % then 50 %), no lost line; white board ~3.5 laps, then lost the line and left the board; hard pink board (30 %) failed early.
+Details with frame numbers: docs/results.md, last section. It is ON for our car (`planner = true` in `cars/WL_FPV_CAR_64898598.toml`);
+`run_car.py --old-rules` = the previous code. The recordings are not in git (the repo is public, people are visible): Raz gives them to Shiral on an external drive, with
+`recordings/HANDOFF.md` = detailed guide (what to do next, what was tried, which video belongs to which drive, analysis scripts). Read it if it exists.
 Next steps, in order:
-1. Merge PR #20 (PR #19 had landed in `fix/turn-by-angle`, not in `main`), then the planner PR. Close PR #17 without merging.
-2. At the track: `run_car.py --max-speed 40`, 2-3 runs, then 50 %, then `--old-rules` at the same limits. One run is not evidence.
-   Film from above. Quit with `Q` (closing the window or killing the process loses the CSV end and breaks the mp4).
-3. If turns are all early / all late: change `command_delay` or `turn_radius_*` in the car's file, not the code. To measure the
-   circles: overhead video of one full circle right and one left at full lock (the left one is measured from two turns only).
-4. Choose the race speed, record the demo, README/results/conclusions, submit.
+1. **Hairpin board** (branch `fix/line-memory-hairpins`): without `--back-up` no lap (2026-12-24, 36 %, clockwise). Leaves the right hairpin on/over the outer line, then
+   misses the left corner 11 cm later. `--swing 1.2` (wide entry) helped once, hurt twice: leave it off. The circles (right 11.6, left 16.7 cm) are at the
+   mechanical limit (`--steer-range 96` does not help), but a path exists: at most ~3.4 cm from the middle line, with no spare room. It needs the
+   next bend known ~14 h ahead and a wide entry; the camera gives ~8 h. A smarter search alone did not help. **Allowed by the rules (2026-12-24): reversing,
+   choosing the direction, touching the line.** `run_car.py --back-up` (`[control] plan_back`, off by default) = short back-up in a bend the car cannot
+   make in one go: calculation 40 s per lap, robust to wider circles. **Works: 2 laps in a row, 28.2 + 27.4 s (20:03, `--max-speed 36 --back-up`, clockwise).** Three more tries at 20:10: one lap (~34 s), then off;
+   light on the ink hid the dashes of the long straight -> `min_line_contrast = 20` in the car's file; with it
+   **3 laps in a row, 120 s without a hand (20:26): 35.7, 40.8, 42.3 s**.
+   **Team rule (2026-12-25): in bends a part of the car may cross the line a little, its centre may not** (it did 18 % of that drive).
+   **RACE COMMAND: `--max-speed 30 --back-up`, clockwise** (driven 2026-12-25: lap 46.5 s, centre inside for the whole
+   first lap, over the line 4 % of the drive instead of 18 %; 36 % = faster, up to 2 laps/min, but crosses often).
+   50 % leaves the board in the second lap (2026-12-25); slowing earlier and a wide entry were calculated: no useful gain. First check with M + S that the car really reverses
+   (new `throttle_reverse_*` bytes in the car's file; the old ones hardly moved it). Details: docs/results.md, last section.
+   A car that crawls = empty battery, charge it.
+2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
+   three sharp right corners at 19:43. Ask the lecturer whether touching the line counts as leaving the lane.
+3. White board: **works clockwise at 30 %** (~3 laps, never on a solid line). Fails counter-clockwise.
+   40 %: one lap in ~14.5 s, ~1 s on the outer line at the right end (2026-12-24). Try 35 % for a full minute.
+   50 %: ~10.8 s per lap for 45 s, centre often on the outer line; an earlier try left the board (2026-12-25).
+4. Choose the race speed, record the demo, README/results/conclusions, submit. Quit `run_car.py` with `Q`, or the recording breaks.
 Open: on the easy board the car almost stood still for ~2 s in one corner every lap (bump, or too little power at full lock?).
-Hairpin board: still fails (hairpin as tight as the car's circle).
+Always drive clockwise if the direction is free: left-hand corners are the weak side on every board.
 Numbers, root causes and what was tried and dropped: docs/results.md, last section. **1 h = ~3.2 cm** (older notes assume 4 cm).
 
 ## Status & decisions
@@ -142,8 +159,8 @@ Numbers, root causes and what was tried and dropped: docs/results.md, last secti
   automatic tuning (FR-30) not done.
 - [x] Stage 6 – phone web app (`run_web.py`): Start/Stop, speed limit, live MJPEG view, status; records each
   Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
-- [~] Stage 7 – real car: old rules drive the race-like board at 40-50 %, ~3.6 laps/min, but leave it in most runs. Turn planner built
-  (simulator 20/20 clean 60 s runs, see NEXT); still: drive it on the car, choose race speed, demo, submit Sunday.
+- [~] Stage 7 – real car: turn planner drove the easy board for 62 s without a stop, ~5.5 laps (2026-12-23, one run); white board
+  ~3 laps clockwise at 30 % (20:59), hairpin board with `--back-up` 2 laps in 55.6 s, later 3 laps in 119 s (2026-12-24); race speed 30 % chosen (2026-12-25). Still: README/conclusions, demo, submit Sunday.
 
 Decisions so far:
 - **Turn planner (2026-12-23)** replaces all corner / sharp / hairpin rules when `[control] planner` is on (per car in `cars/*.toml`).
@@ -226,7 +243,7 @@ Decisions so far:
 - Manual driving (sim + car, testing only): hold W/S forward/backward, A/D steer; release = stop/straight.
   Windows reads real key state (GetAsyncKeyState, only with our window in front). Reverse only in manual:
   `allow_reverse` in protocol/link; autonomous commands reverse only for the lost-line recovery
-  (Command.allow_reverse).
+  (Command.allow_reverse) and, with `--back-up`, in a bend the car cannot make in one go.
 - Python + OpenCV + Flask; pytest for tests.
 - Wheel and Speed are expressed as percentages (Wheel 50% = straight, Speed 0–100%, no reverse);
   adapters convert to raw car bytes. Wheel 0% = full left, 100% = full right.
