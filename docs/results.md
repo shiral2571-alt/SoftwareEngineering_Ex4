@@ -893,3 +893,23 @@ Stopped by hand after ~1.5 laps, still on the board. The calculation expected 0.
 In the first lap the solid line passed under the camera in the corner beside the chair (frames ~687-750), so the car was over it there; this was not
 filmed from above. The filmed lap (40 s) stays inside. New line contrast 20: dashes seen in 89 % of the pictures.
 The easy board was not driven with the new contrast.
+
+### 50 % on the car, and two ideas: slow before the bend, enter wide (2026-12-25, `20261225-132937_car`, `--max-speed 50 --back-up`)
+
+- **White board** (frames 129-1976, filmed from above): first try one lap, then off the board in the second. Second try ~45 s without leaving the board,
+  laps of ~10.8 s (~5.5 laps/min; 30 %: ~35 s). The car's centre was on or slightly over the outer line at the top and at the lower left in most laps.
+- **Hairpin board** (frames 2262-3055, on-board pictures only, one try): back at the start after ~23 s, but it had left its road in between, and it drove
+  off the board at the first hairpin of the second lap. Not usable for a race.
+
+Slowing before a bend already exists: the speed drops when the plan for the next ~4.5 h contains a strong turn, but only to 83 % of the limit
+(50 -> 41.5 %). Entering wide exists as `--swing` (off). Both tried in the closed-loop calculation, 8 starts, real reverse 0.30:
+
+| | circles as measured | circles 15 % wider | lap |
+|---|---|---|---|
+| 36 %, as now | 8/8 | 4/8 | 32 s |
+| 50 %, 30 % in bends, slowing 7 h before a bend | 8/8 | 4/8 | 31 s |
+| the same + `--swing 1.0` | 7/8 | 4/8 | 28 s |
+| 50 % as driven (4 starts) | 2/4 | 0/4 | 24 s |
+
+Earlier slowing makes 50 % as reliable as 36 %, but not faster in a way that matters, so it is **not in the code**: the time goes into the bends and
+back-ups, not the straights. With `--swing` the lap is shorter in the calculation only; on the car it hurt twice (2026-12-24, without back-ups).

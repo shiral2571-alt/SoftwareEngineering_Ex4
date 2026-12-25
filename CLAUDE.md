@@ -132,13 +132,15 @@ Next steps, in order:
    **3 laps in a row, 120 s without a hand (20:26): 35.7, 40.8, 42.3 s**.
    **Team rule (2026-12-25): in bends a part of the car may cross the line a little, its centre may not** (it did 18 % of that drive).
    **RACE COMMAND: `--max-speed 30 --back-up`, clockwise** (driven 2026-12-25: lap 46.5 s, centre inside for the whole
-   first lap, over the line 4 % of the drive instead of 18 %; 36 % = faster, but crosses often). First check with M + S that the car really reverses
+   first lap, over the line 4 % of the drive instead of 18 %; 36 % = faster, up to 2 laps/min, but crosses often).
+   50 % leaves the board in the second lap (2026-12-25); slowing earlier and a wide entry were calculated: no useful gain. First check with M + S that the car really reverses
    (new `throttle_reverse_*` bytes in the car's file; the old ones hardly moved it). Details: docs/results.md, last section.
    A car that crawls = empty battery, charge it.
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
    three sharp right corners at 19:43. Ask the lecturer whether touching the line counts as leaving the lane.
 3. White board: **works clockwise at 30 %** (~3 laps, never on a solid line). Fails counter-clockwise.
    40 %: one lap in ~14.5 s, ~1 s on the outer line at the right end (2026-12-24). Try 35 % for a full minute.
+   50 %: ~10.8 s per lap for 45 s, centre often on the outer line; an earlier try left the board (2026-12-25).
 4. Choose the race speed, record the demo, README/results/conclusions, submit. Quit `run_car.py` with `Q`, or the recording breaks.
 Open: on the easy board the car almost stood still for ~2 s in one corner every lap (bump, or too little power at full lock?).
 Always drive clockwise if the direction is free: left-hand corners are the weak side on every board.
