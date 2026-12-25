@@ -874,3 +874,22 @@ The lap time hardly changes (33 -> 34 s): fewer back-ups are needed. Next drive:
 Risk the calculation does not contain: at a limit of 30 % the turns are driven at 25 %, where this car nearly stood still on 2026-12-23. If it stalls: 32 %.
 Tried and dropped: backing up earlier (`plan_back_from` 1.1 / 0.9, `plan_back_gain` 0.2: 6-7 %), `--turn-min 30` (3.3 %), more reverse power than the
 limit (no clear gain).
+
+### 30 % on the car: hairpin board and white board (2026-12-25)
+
+**Hairpin board** (`20261225-131218_car`, `--max-speed 30 --back-up`, clockwise), measured from the video above (74 s of the 81 s drive):
+
+| | 36 % (2026-12-24, 20:26) | 30 % |
+|---|---|---|
+| First lap | 35.7 s | 46.5 s |
+| Centre more than 6 cm from the middle line | 17.8 % of the time | **3.5-3.9 %** (two measurements) |
+| Largest distance | 9.0 cm | 7.1-7.4 cm |
+
+The whole first lap stayed inside (at most 5.7 cm). Beyond the line once, about 1 cm for ~4 s, after the bottom left hairpin of the second lap.
+Stopped by hand after ~1.5 laps, still on the board. The calculation expected 0.6 % and 34 s: the car is slower in turns than calculated, it did not stall.
+**Race speed: 30 %** - one clean lap in under a minute; 36 % can give two laps, but the centre crosses the line often.
+
+**White board** (`20261225-131441_car`, limit 30 %, no `--back-up`, clockwise): 110 s without a stop, 3 laps of ~34-36 s (from the on-board pictures).
+In the first lap the solid line passed under the camera in the corner beside the chair (frames ~687-750), so the car was over it there; this was not
+filmed from above. The filmed lap (40 s) stays inside. New line contrast 20: dashes seen in 89 % of the pictures.
+The easy board was not driven with the new contrast.
