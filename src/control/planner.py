@@ -56,6 +56,8 @@ class TurnPlanner:
         self.path: np.ndarray | None = None  # remembered line, car frame, nearest first
         self._blind = 0.0  # h driven past the end of the remembered line
         self._disagree = 0  # frames in a row in which the camera saw a different line
+        self._swing = [0.0, 0]  # h to the outside before a tight bend (+ = the bend goes right), pictures left
+        self._trimmed = 0  # frames in a row in which only the start of the seen line was wrong
         self._sent: deque = deque()  # commands on their way to the car: [seconds left, steer share, speed h/s]
         self._steer = 0.0  # what the car is doing in the current picture
         self._speed = 0.0
@@ -93,7 +95,7 @@ class TurnPlanner:
         else:
             self._blind = 0.0
         line = np.vstack([line, self._continue(line, 4.0, cfg.memory_bend)])
-        u, busy = self._best_plan(line, speed)
+        u, busy = self._best_plan(self._swing_out(line), speed)
         self._last = u
         i = int(np.argmin(np.abs(np.hypot(*self.path.T) - self.cfg.lookahead)))
         target = (float(self.path[i, 0]), float(self.path[i, 1]) - self.cfg.axle_to_camera)
@@ -202,6 +204,13 @@ class TurnPlanner:
                 elif differs:
                     self.path, self._disagree = self._extend_back(seen), 0
                     return
+                elif cfg.memory_trim > 0 and d[0] > cfg.memory_trim and self._trimmed < cfg.memory_jump_frames:
+                    # only the start is wrong (a piece of a solid line taken for a dash): keep the rest
+                    good = np.nonzero(d <= 0.5 * cfg.memory_trim)[0]
+                    seen = seen[good[0]:] if len(good) and len(seen) - good[0] >= 4 else None
+                    self._trimmed += 1
+                else:
+                    self._trimmed = 0
         if seen is not None:
             first = int(np.argmin(np.hypot(*(self.path - seen[0]).T)))
             last = int(np.argmin(np.hypot(*(self.path - seen[-1]).T)))
@@ -268,6 +277,41 @@ class TurnPlanner:
             self.path = path
         if best is not None:
             self.path = _resample(np.vstack([path[: best[2]], best[1]]))
+        elif not count and cfg.memory_gap > 0:
+            self._bridge_to_solid(lane)
+
+    def _bridge_to_solid(self, lane: LaneResult) -> None:
+        """Coming out of a hairpin the solid line is seen again AHEAD of the end of the memory, not beside it.
+
+        Let the remembered bend go on (a guess, up to memory_gap) and accept a solid line that runs along that guess
+        half a road beside it. Without this the memory ran out in the hairpin and the car took the next road."""
+        cfg, path, best = self.cfg, self.path, None
+        guess = np.vstack([path, self._continue(path, cfg.memory_gap, cfg.memory_gap)])
+        tangent = np.gradient(guess, axis=0)
+        tangent /= np.maximum(1e-6, np.hypot(*tangent.T))[:, None]
+        for solid in lane.solids:
+            q = _resample(np.asarray(solid, float) + [0.0, cfg.axle_to_camera])
+            if len(q) < 6:
+                continue
+            near = np.hypot(*(q[:, None] - guess[None]).transpose(2, 0, 1)).argmin(axis=1)
+            if near[-1] < near[0]:  # make it run the way the car drives
+                q, near = q[::-1], near[::-1]
+            idx = np.nonzero((near >= len(path) - 1) & (near < len(guess) - 1))[0][:6]
+            if len(idx) < 3:
+                continue
+            t, v = tangent[near[idx]], q[idx] - guess[near[idx]]
+            off = float(np.median(t[:, 1] * v[:, 0] - t[:, 0] * v[:, 1]))  # + = right of the middle line
+            err = abs(abs(off) - cfg.road_half_width)
+            tq = np.gradient(q, axis=0)
+            tq /= np.maximum(1e-6, np.hypot(*tq.T))[:, None]
+            along = float(np.median((tq[idx] * t).sum(axis=1)))
+            if err > cfg.memory_jump or along < 0.7:  # another road, or a line across the road
+                continue
+            middle = q - math.copysign(cfg.road_half_width, off) * np.stack([tq[:, 1], -tq[:, 0]], axis=1)
+            if best is None or err < best[0]:
+                best = (err, middle[idx[0]:])
+        if best is not None and len(best[1]) >= 4:
+            self.path = _resample(np.vstack([path, best[1]]))
 
     @staticmethod
     def _until_kink(p: np.ndarray) -> np.ndarray:
@@ -300,6 +344,41 @@ class TurnPlanner:
         return np.vstack([seen[0] * np.linspace(0.0, 1.0, n, endpoint=False)[:, None], seen])
 
     # ------------------------------------------------------------------ the choice
+    def _swing_out(self, line: np.ndarray) -> np.ndarray:
+        """Enter a bend that is tighter than the car's circle from its outside, like a racing driver.
+
+        On the hairpin board the circle is 6 cm wider than the bend: entering on the middle line the car must leave
+        over the outer line, and then misses the next corner. Only the straight before the bend is moved."""
+        cfg = self.cfg
+        if cfg.plan_swing <= 0 or len(line) < 3:
+            return line
+        d = np.diff(line, axis=0)
+        a = np.unwrap(np.arctan2(d[:, 0], d[:, 1]))
+        ahead = line[:-1, 1] > -0.5
+        if ahead.sum() < 8:
+            return line
+        bend = np.degrees(a - a[ahead][0])
+        far = np.nonzero(ahead & (np.abs(bend) >= 60))[0]
+        if len(far):
+            side = float(np.sign(bend[far[0]]))
+            start = int(np.nonzero(ahead & (bend * side >= 15))[0][0])
+            radius = (far[0] - start) * STEP / math.radians(45)
+            out = side * min(cfg.plan_swing, 2 * max(0.0, float(self._radius(side)) - radius))
+            if abs(out) >= abs(self._swing[0]) or out * self._swing[0] < 0:
+                self._swing = [out, 20]
+        # the far end of the bend flickers: keep the decision for 20 pictures (0.8 s) while some of the bend is seen
+        out, left = self._swing
+        self._swing = [out, left - 1] if left > 1 else [0.0, 0]
+        side = math.copysign(1.0, out)
+        begun = np.nonzero(ahead & (bend * side >= 15))[0]
+        if out == 0 or not len(begun):
+            return line
+        start = int(begun[0])
+        a = np.append(a, a[-1])
+        across = np.stack([np.cos(a), -np.sin(a)], axis=1)  # to the right of the line
+        fade = np.clip(((start - np.arange(len(line))) * STEP + 1.0) / 1.5, 0.0, 1.0)  # back on the line in the bend
+        return line - out * fade[:, None] * across
+
     def _best_plan(self, line: np.ndarray, speed: float) -> tuple[float, float]:
         cfg = self.cfg
         plans, line = self._plans, line[::2].astype(np.float32)

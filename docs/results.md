@@ -554,3 +554,192 @@ and 1.0-1.7 cm at 50 % (90 %: at most 4.8 cm). The camera's line alone, in frame
 median is 1.3-1.6 cm, but 10 % of the points are 6-10 cm off. The speed it measures from the dashes is 0.98-1.03 of the expected one.
 
 **Not driven on the real car yet.** A recording cannot show how the car reacts to the new commands.
+
+### First drives of the turn planner on the real car (2026-12-23, 19:43, `20261223-194351_car`)
+
+One recording, 299 s, planner on. Laps = turning of the camera gyro x 1.22 / 360, not yet checked on an overhead video.
+
+| Time in the recording | Board | Limit | Result |
+|---|---|---|---|
+| 94.9-156.5 s (frames 1862-3403) | easy pink | 40 % -> 50 % after ~30 s | **62 s without a stop, ~5.5 laps, never lost the line, no reverse**; 12-13 s per lap at 40 %, ~9.5 s at 50 % |
+| 181.8-245.5 s (frames 4035-5627) | white | 50 %, then 40 % | ~3.5 laps, backed up at 190.0 and 192.8 s, lost the line at ~244 s and ended off the board |
+| 257.0-287.9 s (frames 5915-6687) | hard pink (hairpins) | 30 % | ~0.3 lap, then picked up by hand |
+
+- The easy-board lap times match `benchmark_car.py` (5.0 laps/min at 40 %, 6.3 at 50 %). Old rules the same evening: ~16 s per lap at 40 %, off the board at 50 %.
+- One good run on one board is not proof yet. Whether the car stayed between the solid lines needs the overhead video.
+- Full circles by hand at 60 % on the floor (41.8 s right, 49.8 s left): 360 deg right in ~3.3 s, ~335 deg left in ~3.2 s. The two sides look
+  **almost equal**, but the planner assumes a much wider left circle (5.3 h vs 3.7 h, from two turns). Measure on the overhead video.
+
+### Overhead videos of these drives, and the hairpin fix (2026-12-23, night; branch `fix/line-memory-hairpins`)
+
+**Easy board (video 19.53.20, 61 s):** ~5.3 laps, never touched by hand. But the car is over the outer solid line in the three sharp
+right corners on almost every lap (never completely outside), most at 50 %. So "stayed on the road" is not true yet.
+
+**Turning circles (videos 19.45.04 left, 19.45.06 right, by hand on the floor):** radius 2.10 and 2.11 car lengths, so about equal.
+`turn_radius_left` stays 5.3 for now: on the hairpin board 5.3 was not worse in the simulator, and the car has to confirm it.
+
+**Hairpin board, what broke:** with a perfect line instead of the camera the planner finished 6/6 with 0 % outside the road, so the
+steering is good enough. In the hairpin the camera sees almost nothing; coming out, the outer solid line is visible again, but
+*ahead of the end* of the memory. `_follow_solids` only used lines *beside* the memory, so the memory ran out and the car took the
+neighbouring road. Fix: `_bridge_to_solid` lets the remembered bend go on up to `memory_gap` (6 h) and accepts a solid line that runs along
+it half a road away. Also, only the wrong start of a seen line is cut off (`memory_trim`), not believed.
+
+Simulator, 20 s runs (about one lap), both circles 11.8 cm, start points not used while building the fix:
+
+| Board, limit | Before | After |
+|---|---|---|
+| hairpins, 30 % (36 runs) | 24/36 | **34/36** |
+| - clockwise (as driven on 2026-12-23) | 9/18 | 17/18 |
+| - counter-clockwise | 15/18 | 17/18 |
+| hairpins, 40 % (12 runs) | 8/12 | 11/12 |
+| easy, 50 % (20 runs) | 20/20 | 20/20 |
+| white, 40 % (8 runs) | 8/8 | 8/8 |
+
+- **If the left circle really is 17 cm the hairpin board still fails** (3/12 -> 4/12).
+- Tried, no gain: longer or shorter plans, less cost for full lock, slower turns, using the road's width, a cost for unknown road.
+- **Not driven on the car yet.** The simulator is too kind: it finishes the white board, the real car did not.
+
+**White board, why it leaves at the top-left corner:** the dashes are in view, but they are ~2 h apart (the detector expects 1.4 h). When one
+is missed the detector gives up the chain and guesses half a road beside the solid line, and there the road is wider, so the
+guess is too far out. Correcting the memory with single dashes was tried: better in one corner of the recording, worse in another, no gain in
+the simulator, so it was left out. Open.
+
+### Drives with the hairpin fix, and the white board cause (2026-12-23, 20:49, `20261223-204941_car`)
+
+| Frames | Board (limit 40 %) | Result |
+|---|---|---|
+| 428-1391 | easy pink, clockwise | 38.6 s without a stop, ~3.2 laps (camera gyro), stopped by hand |
+| 1740-1990 | white, clockwise | left the board at the right-hand corner |
+| 2316-2415 | white, counter-clockwise | crossed the outer line at the first left-hand corner |
+| 2919-3268 | white, clockwise | left the board at the same right-hand corner as the first try |
+
+The hairpin board was not driven.
+
+**Cause of the right-hand corner (replaces the explanation of the section above):** the dashes of the white board are 1.8-2.4 h long. The
+detector took marks up to 1.8 h as dashes and marks from 2.5 h as solid lines, and threw away everything between. So it lost the
+dashes in full view and guessed from the outer line; just before the corner the car steered left (27 %) instead of right.
+Fix: `dash_max_length` 1.8 -> 2.5. Detector on the recordings, before -> after:
+
+| Recording | Dashed line found | Sideways jumps > 0.7 h |
+|---|---|---|
+| white, the three tries (615 frames) | 49 % -> 89 % | 24 -> 1 |
+| white, 19:43 drive (1435) | 33 % -> 65 % | 77 -> 38 |
+| easy pink, both drives (2504) | 84 % -> 84 % | 27 -> 27 |
+| hairpin board (772) | 45 % -> 50 % | 5 -> 5 |
+| course videos 4, 6, 8 (boards), 9 (mat) | unchanged (+-0.2 %) | 57 -> 59 |
+
+Same pictures through the planner: in both right-hand failures it now asks for 87-100 % where the car had 20-33 %.
+**The left-hand corner (counter-clockwise) is not fixed:** the planner gives the same commands as before. Open.
+Measured while driving: delay + lag ~0.3 s (file: 0.28), left turns 0.74-0.88 as strong as right (file: 0.70); not changed.
+**Not driven yet, and not checked in the simulator.**
+
+### White board passed, hairpin board not (2026-12-23, 20:59, `20261223-205957_car`, limit 30 %)
+
+| Frames | Board | Result |
+|---|---|---|
+| 3083-5028 | **white, clockwise** | **78 s, ~3 laps of ~26 s, stopped by hand.** Overhead video (21.05.27, 52 s): two full laps, never on a solid line |
+| 2394-2736 | white, counter-clockwise | left the board at a left-hand corner |
+| 315-1455, 1728-1895 | hairpins, counter-clockwise | off the board at the first left-hand hairpin, both times |
+| 5309-6750 | hairpins, clockwise (video 21.05.16) | right-hand hairpin passed on the outer line; the left-hand corner after it missed, on to the neighbouring road |
+
+So `dash_max_length` 2.5 fixed the white board clockwise. The easy board was not driven with it.
+
+**The car almost stands still in hard turns at 25 %.** At a limit of 30 % the planner slows to 25 % at full lock. Turning measured with the
+camera gyro x 1.22 over all drives of the evening (pictures taken after the lock was held 0.6 s):
+
+| Full lock at | Right | Left |
+|---|---|---|
+| 25 % | 15 deg/s | 9 deg/s, 45 % of the pictures below 6 deg/s |
+| 33 % | 50 deg/s | 53 deg/s (24 pictures only) |
+
+The planner expects ~67 (right) and ~47 (left) at 25 %. The simulator had no such braking; it has it now (`[sim] turn_drag`, on in `benchmark_car.py`).
+**Not proven to be the cause of the hairpin failure:** with the braking the simulator still drives the board at 30 %.
+
+Simulator, hairpins clockwise, 8 runs of 20 s, limit 33 %:
+
+| Left circle | Turns at 27 % (as now) | Turns at 33 % (`--turn-min 33`) |
+|---|---|---|
+| 11.8 cm | 8/8, ~0.6 lap | 7/8, ~0.9 lap |
+| 17 cm | 5/8 | 1/8 |
+
+No clear winner, so `plan_turn_min` is off by default; compare on the car. What decides is the real left circle, still not measured well
+(floor by hand: equal to the right one; while driving 0.74-0.88 as strong).
+
+Tried and dropped: correcting the remembered line with the speed told by the gyro (sim 11/12 -> 10/12, outside 0.2 -> 5.3 %); measuring the speed
+from the floor picture (said "standing" while the car drove straight at 40 %).
+
+### Hairpin board: measured circles and slower replacement of the memory (2026-12-24, `20261224-171828_car`)
+
+**Turning circles at 33 % on the board**, filmed from above, every frame registered to one picture, scale = road width 12 cm (rear axle):
+**right 11.6 cm, left 16.7 cm**. The car's file (11.8 and 17) is right; "both equal" from the floor video of 2026-12-23 was wrong.
+Both turn ~55 deg/s, so the car is slower in the right turn (11 against 16 cm/s; straight ~18 expected).
+
+"Full lock" sends the bytes 0x40..0xC0, copied from the course's example; the byte allows 0x00..0xFF. `run_car.py --steer-range N` tests whether
+the car turns tighter with more. Not measured yet.
+
+**The car can drive this board:** with a perfect line the simulator (these circles, braking in turns) finishes 8/8 clockwise. The memory was the
+problem: after a left-hand corner it was still right, but the dashes of the next road, seen for 5 frames, replaced it.
+`memory_jump_frames` 5 -> 25 (one second). Simulator, limit 33 %, clockwise, 26 s, start points not used for tuning:
+
+| | 5 frames | 25 frames | 40 frames |
+|---|---|---|---|
+| hairpins 33 % (starts 1000-1022) | 2/12 | 9/12 | - |
+| hairpins 33 % (starts 1100-1122) | 5/12 | 10/12 | 11/12 |
+| hairpins 36 % (starts 1100-1122) | - | 10/12 | 11/12 |
+| easy 50 %, white 40 % | - | 12/12, 6/6 | 12/12, 6/6 |
+
+25 and not 40: on the real recording of today 40 left the car without any line more often (11 against 3 of 481 pictures).
+On the recorded good drives the easy board is unchanged and the white board changes the wheel clearly in 2.9 % of the pictures.
+**Not driven yet. It does not explain the failure of 2026-12-23 (frames 5309-5780): there the memory was not replaced.**
+
+Tried and dropped: `--turn-min 33` on this board (33 % in turns: 5/12 -> 1/12 in the simulator), telling the planner about the braking in turns,
+a longer guessed bend (`memory_bend` 3 and 5), keeping the end of the memory in the hairpin.
+
+### Hairpin board on the car with `memory_jump_frames` 25: still fails; `--swing` (2026-12-24, `20261224-174812_car`)
+
+Clockwise, `--max-speed 36`. First try (frames 310-781, filmed from above): through the right hairpin, out of it over the outer line, back on the
+road just before the left corner, corner missed, onto the next road, off the board at its next left corner. No full lap.
+
+Cause: the car entered the hairpin on the middle line. Its circle (11.6 cm) is 3 cm larger in radius than the bend (8.6 cm), so it comes out
+~6 cm too wide, on the outer line. The planner looks 8 h (25 cm) ahead, the hairpin is 27 cm long: it cannot know that a wide entry pays.
+
+`--swing H` (`plan_swing`, **off by default**): the straight before a bend tighter than the car's circle is moved up to H to the outside.
+Geometry check without pictures (not the simulator): see the table in the next section; the first version of it assumed a too long straight between
+the hairpin and the left corner and was too optimistic. A longer look ahead (`plan_length` 12, 14) was worse. Replay of the failed entry: it starts
+steering out at frame 345, 1 s before full lock.
+**Not simulated (track rule).** On the easy and white boards it would act in 20-25 % of the pictures, so do not use it there untested.
+
+### `--swing 1.2` on the car: no lap, the circles are the limit (2026-12-24, `20261224-175705_car`)
+
+Clockwise, `--max-speed 36`, three tries, filmed from above:
+1. (frames 85-701) Enters the hairpin from the outside, leaves it on the outer line (before: over it), still misses the left corner, next road, off the board.
+2. (1347-1540) Still held to the outside when the bottom right corner came, went straight on and off the board.
+3. (1840-2115) Top hairpin: seen late, steered out (Wheel 0 at frame 1968) when it should have turned in; off the board.
+
+So it helped a little once and hurt twice. **Do not use `--swing` now**; if it is used again it must not start this close to a bend.
+
+Geometry with the real ~3.5 h (11 cm) between the hairpin and the left corner, perfect line, largest distance from the middle line (cm; the car's
+side reaches the solid line at ~3, its centre at 6), bend seen 9 h ahead, hairpin / left corner:
+
+| circles right / left | without swing | with swing 1.2 |
+|---|---|---|
+| 11.6 / 16.7 (now) | 6.4 / 8.4 | 5.2 / 7.5 |
+| 11.6 / 11.6 | 6.2 / 7.3 | 4.7 / 5.9 |
+| 10 / 10 | 2.8 / 3.6 | 2.0 / 2.8 |
+| 8.6 / 8.6 | 1.8 / 1.9 | 1.9 / 1.8 |
+
+This is a simple model, and it is stricter than the simulator, which got around with a perfect line (8/8, 2.6 % of the time outside). Both agree
+that the board is at the edge of what the car can do now. Circles of ~10 cm would make it easy: measure `--steer-range 96`, then 127.
+
+### `--steer-range 96`, left circle: not usable (2026-12-24, `20261224-182300_car`)
+
+Full left at 33 % on the board for 12 s (frames 869-1171), filmed from above: about 25 cm driven and ~27 deg turned, so ~2 cm/s on a circle of
+~50 cm. With the normal range the same day: 16 cm/s, 16.7 cm. In the air the front wheel also moved clearly to the right but hardly to the left.
+Two possible causes, not separated yet: an almost empty battery, or the byte 0x20 being too far for the left side (steering motor blocked).
+Next: charge, then the left circle with the normal range, then with 96. Until then keep the normal range; the car's file is unchanged.
+
+### White board clockwise at 40 % (2026-12-24, `20261224-184744_car`)
+
+18.5 s without a stop (frames 520-982, stopped by hand), first drive here with `memory_jump_frames` 25: one full lap in ~14.5 s, filmed from above.
+Between the lines everywhere except the right end of the board, where the car was on the outer line for ~1 s (video 10.1-11.0 s) and came back
+by itself. At 30 % (2026-12-23) it was never on a solid line. One lap only: repeat for a full minute.

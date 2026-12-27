@@ -27,6 +27,13 @@ def percent_to_bytes(wheel: float, speed: float, cfg: CarConfig, allow_reverse: 
     return int(round(clamp(steer, 0, 255))), int(round(clamp(throttle, 0, 255)))
 
 
+def set_steer_range(cfg: CarConfig, reach: int) -> None:
+    """Full lock = steer_center -/+ reach (64 = the course's 0x40..0xC0, 127 = the most a byte can say)."""
+    reach = int(clamp(reach, 1, 127))
+    side = -1 if cfg.steer_left < cfg.steer_right else 1  # keep a swapped car swapped
+    cfg.steer_left, cfg.steer_right = cfg.steer_center + side * reach, cfg.steer_center - side * reach
+
+
 def build_packet(steering: int, throttle: int, cfg: CarConfig) -> bytes:
     """The car's 16-byte packet with steering/throttle stamped in and a fresh XOR checksum."""
     packet = bytearray.fromhex(cfg.base_packet)
