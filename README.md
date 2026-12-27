@@ -18,7 +18,7 @@ python run_car.py --max-speed 30    # Space = start / stop, Q = quit
 
 | Board | Command |
 |---|---|
-| With hairpins | `python run_car.py --max-speed 30 --back-up` (clean) or `--max-speed 36 --back-up` (faster) |
+| With hairpins | `python run_car.py --max-speed 30 --back-up` (**our race setting**) |
 | Without hairpins | `python run_car.py --max-speed 40` |
 | From the phone | `python run_web.py --car --max-speed 30 --back-up`, then open the printed address on the phone |
 | No car? | `python run_sim.py` (simulator) or `python run_web.py` (simulator on the phone) |
@@ -177,7 +177,7 @@ Parameters are in `config.toml`.
 ```bash
 python run_web.py                     # with the simulator (no car needed)
 python run_web.py --car               # with the real car (opens at 30 %)
-python run_web.py --car --max-speed 36 --back-up   # a board with hairpins
+python run_web.py --car --max-speed 30 --back-up   # a board with hairpins
 python run_web.py --video data/4.mp4  # with a recorded video (rehearsal)
 ```
 
