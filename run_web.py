@@ -2,6 +2,7 @@
 
     python run_web.py                    # simulator (no car needed)
     python run_web.py --car              # the real car (laptop connected to the car's WiFi)
+    python run_web.py --car --back-up --max-speed 36   # a board with hairpins
     python run_web.py --video data/4.mp4 # a recorded video (rehearsal, commands go nowhere)
 
 Then open the address it prints on the phone. The phone must be on the same network as the laptop:
@@ -59,6 +60,10 @@ def main() -> None:
     ap.add_argument("--car-camera", action="store_true",
                     help="with --video: use the car's camera model ([car] camera_horizon/focal)")
     ap.add_argument("--car-name", help="with --car: car name (its WiFi name); default: the connected WiFi")
+    ap.add_argument("--max-speed", type=float,
+                    help="speed limit in %% when the page opens (default: 30 with --car, else [control] max_speed)")
+    ap.add_argument("--back-up", action="store_true",
+                    help="short back-ups in bends the car cannot make in one go (for a board with hairpins)")
     args = ap.parse_args()
     cfg = load_config(args.config)
     if args.car:
@@ -66,6 +71,8 @@ def main() -> None:
         print(describe(name, apply_profile(cfg, name)))  # this car's calibration: cars/<wifi>.toml
     elif args.car_camera:
         use_car_camera(cfg)
+    cfg.control.plan_back = cfg.control.plan_back or args.back_up
+    limit = args.max_speed if args.max_speed is not None else 30.0 if args.car else cfg.control.max_speed
     port = args.port or cfg.web.port
 
     try:
@@ -81,6 +88,7 @@ def main() -> None:
 
     session = DriveSession(cfg, backend, record=not args.no_record,
                            jpeg_width=cfg.web.jpeg_width, jpeg_quality=cfg.web.jpeg_quality)
+    session.set_speed_limit(limit)
     app = create_app(session)
     logging.getLogger("werkzeug").setLevel(logging.WARNING)  # no line per request
 

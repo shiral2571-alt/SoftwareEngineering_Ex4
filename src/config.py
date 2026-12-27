@@ -171,6 +171,13 @@ class ControlConfig:
     plan_smooth: float = 0.05  # cost of moving the wheel
     plan_swing: float = 0.0  # h: enter a bend tighter than the car's circle up to this far from its outside; 0 = off
     plan_effort: float = 0.01  # cost of turning at all
+    # Back up in a bend the car cannot make in one go (run_car.py --back-up). Off by default.
+    plan_back: bool = False
+    plan_back_from: float = 1.3  # h: the best plan leaves the middle line this far -> look for a back-up that helps...
+    plan_back_gain: float = 0.4  # ...and do it only if the plan after it is off the road this much less (share)
+    plan_back_frames: int = 3  # pictures in a row, so one wrong picture does not stop the car
+    plan_back_pace: float = 0.35  # real / expected speed backward (car 2026-12-24, filmed from above: 6 back-ups, 0.27-0.48)
+    plan_back_tries: int = 3  # back-ups without plan_length of progress; then drive on (never back and forth for ever)
     plan_turn_speed: float = 0.83  # x the limit at full lock...
     plan_turn_min: float = 0.0  # ...but not below this % (or the limit); 0 = off. At 25 % our car often stands still in a turn
     corner_exit_offset: float = 2.0
@@ -244,6 +251,9 @@ class CarConfig:
     video_backend: str = "opencv"
     video_scale_width: int = 640
     video_low_delay: bool = True
+    # Frames per second the camera really sends, for the recorded videos (0 = believe the stream). Our car's stream
+    # says 30 but sends 25: the videos ran 1.2 x too fast and did not match the times in commands.csv.
+    video_fps: float = 0.0
     # This car's camera model (from `python calibrate_camera.py`); 0 = use [vision] horizon / focal.
     # Applied only when driving the car (run_car, check_car, run_web --car), so the course videos
     # keep their own camera model.
@@ -262,6 +272,7 @@ class CarConfig:
     car_speed_full: float = 0.0  # h/s at Speed 100 %
     command_delay: float = 0.0  # s from a command until the camera shows its effect
     gyro_scale: float = 0.0  # real turn / turn read by the camera gyro
+    min_line_contrast: int = 0  # [vision] min_line_contrast for this car's camera (0 = keep it)
     # 16-byte drive packet: template, and which bytes hold steering, throttle and the checksum
     base_packet: str = "ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99"
     steering_byte: int = 9
@@ -330,6 +341,8 @@ def use_car_camera(cfg: Config) -> Config:
         cfg.vision.horizon = cfg.car.camera_horizon
     if cfg.car.camera_focal > 0:
         cfg.vision.focal = cfg.car.camera_focal
+    if cfg.car.min_line_contrast > 0:
+        cfg.vision.min_line_contrast = cfg.car.min_line_contrast
     if cfg.car.steer_strength_left > 0:
         cfg.control.steer_strength_left = cfg.car.steer_strength_left
     if cfg.car.steer_strength_right > 0:

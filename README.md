@@ -4,9 +4,26 @@ Software Engineering course, Ex4. A small RC car with a WiFi camera on its roof 
 around a track: **no human in the loop**. Our computer watches the camera feed, finds the lane,
 and sends steering and speed commands in real time.
 
-> Status (2026-12-23): with the new turn planner the real car drove the race-like track for a minute without a stop, ~5.5 laps
-> (one run so far; [docs/results.md](docs/results.md)). A white board ended off the track after ~3.5 laps, tight hairpins still fail.
-> Live checklist: [CLAUDE.md](CLAUDE.md#status--decisions).
+> **Result (2026-12-25):** the real car drives by itself on all three boards we had, at least one full lap in under a minute on each.
+> On the hardest one (hairpins): two laps in 55.6 s at best, or one clean lap in 46.5 s. Not every try succeeds.
+> Read the [conclusions](docs/conclusions.md) (2 minutes) or [all drives and numbers](docs/results.md).
+
+## Drive in 3 steps
+
+```bash
+pip install -r requirements.txt     # once, while the laptop still has internet
+# turn the car on, connect the laptop to the car's WiFi (WL_FPV_CAR_...), put the car on the dashed line
+python run_car.py --max-speed 30    # Space = start / stop, Q = quit
+```
+
+| Board | Command |
+|---|---|
+| With hairpins | `python run_car.py --max-speed 30 --back-up` (clean) or `--max-speed 36 --back-up` (faster) |
+| Without hairpins | `python run_car.py --max-speed 40` |
+| From the phone | `python run_web.py --car --max-speed 30 --back-up`, then open the printed address on the phone |
+| No car? | `python run_sim.py` (simulator) or `python run_web.py` (simulator on the phone) |
+
+Full battery, clockwise if you may choose, start straight on the dashed line.
 
 ## The problem
 
@@ -63,7 +80,7 @@ The same code runs on a recorded video, in the simulator, and on the real car; o
   both lanes (anywhere between the two solid edge lines). Live overlay: middle line in **yellow**,
   plus **Wheel** and **Speed** values on screen.
 - A controller that turns the lane position into Wheel (0–100 %, 50 % = straight) and
-  Speed (0–100 %, forward only, no reverse).
+  Speed (0–100 %; reverse only for the short back-ups below).
 - An FPV **simulator** that looks and behaves as close as possible to the real car's video.
 - Adapters for: recorded video files, the simulator, and the real car (RTSP video in, UDP commands out).
 - Recording every run: original video, overlay video, and a CSV `time,frame,wheel,speed`
@@ -73,30 +90,32 @@ The same code runs on a recorded video, in the simulator, and on the real car; o
 
 **Out of scope**
 - Manual driving as part of a race (no human in the loop; a manual mode may exist only for setup/debug).
-- Reverse driving (except a short, straight back-up to find a lost line), obstacle avoidance, other cars on the track.
+- Reverse driving (except a short back-up to find a lost line or, with `--back-up`, in a bend the car cannot make in one go), obstacle avoidance, other cars on the track.
 - Changing the car's hardware or firmware.
-- Heavy deep-learning models that need a GPU (we start simple: classic computer vision + PD control).
+- Heavy deep-learning models that need a GPU (we start simple: classic computer vision + a planner that tries steering plans).
 
-## Documents
+## Assignment checklist
 
-| # | Deliverable | Where |
-|---|---|---|
-| 1 | Problem definition and scope | this README |
-| 2 | Software Requirements Spec | [docs/SRS.md](docs/SRS.md) |
-| 3 | Technical review of related simulators | [docs/simulator_review.md](docs/simulator_review.md) |
-| 6 | Overlay on real videos: middle line + Wheel + Speed, CSV + overlay video | `run_video.py`, results in [docs/results.md](docs/results.md) |
-| 4, 5 | Simulator + control loop driving laps in it | `run_sim.py`, `src/sim/`, results in [docs/results.md](docs/results.md) |
-| 8 | Testing strategy | [docs/testing_strategy.md](docs/testing_strategy.md); `python -m pytest`, CI on every PR |
-| 7 | Benchmark / tuning | simulator benchmark `run_sim.py --runs N`, exact replay of car recordings; numbers in [docs/results.md](docs/results.md) |
-| 9 | Race recordings: original video, overlay video, CSV `time,frame,wheel,speed` | `recordings/<date>_car/` (not committed: large videos) |
-| 10 | Demo | phone overhead videos of the car runs (kept by the team) |
-| 11 | Conclusions | [docs/results.md](docs/results.md#conclusions-so-far-2026-12-23) |
-| – | Notes from a classmate's design document | [docs/blueprint_notes.md](docs/blueprint_notes.md) |
+| # | To do | Where | State |
+|---|---|---|---|
+| 1 | Repository, problem and scope | this README | done |
+| 2 | Software Requirements Spec | [docs/SRS.md](docs/SRS.md) | done |
+| 3 | Technical review of related simulators | [docs/simulator_review.md](docs/simulator_review.md) | done |
+| 4 | Simulator close to the real video and car | `run_sim.py`, `src/sim/`; with our measured car on the real boards: `benchmark_car.py` | done |
+| 5 | Control loop that drives in the simulator | `src/control/`, `src/core/pipeline.py` | done |
+| 6 | Overlay on real videos: lane centre, Wheel, Speed | `run_video.py` | done |
+| 7 | Training mechanism and benchmark, simulation and real videos | [docs/benchmark.md](docs/benchmark.md) | done; tuning is by hand, not automatic |
+| 8 | Testing strategy | [docs/testing_strategy.md](docs/testing_strategy.md), `python -m pytest`, automatic on every PR | done |
+| 9 | Races recorded: original video, overlay video, CSV `time,frame,wheel,speed` | `recordings/<date>_car/`, saved by every drive (not in git: large, and people are visible) | done |
+| 10 | Recorded demo in class | overhead phone videos of the drives, kept by the team | in class |
+| 11 | Conclusions | [docs/conclusions.md](docs/conclusions.md), details in [docs/results.md](docs/results.md) | done |
+| – | Smartphone app | `run_web.py` | done; the hairpin options were not yet driven from a phone |
+| – | Notes from a classmate's design document | [docs/blueprint_notes.md](docs/blueprint_notes.md) | – |
 
 ## Repository layout
 
 ```
-docs/        SRS, simulator review, testing strategy, results + conclusions, blueprint notes
+docs/        SRS, simulator review, testing strategy, benchmark, results, conclusions, blueprint notes
 src/vision/  middle-line detection, overlay drawing
 src/core/    frame sources, pipeline (one loop step), recorder (videos + CSV)
 src/config.py  all parameters with defaults; config.toml overrides them
@@ -157,7 +176,8 @@ Parameters are in `config.toml`.
 
 ```bash
 python run_web.py                     # with the simulator (no car needed)
-python run_web.py --car               # with the real car
+python run_web.py --car               # with the real car (opens at 30 %)
+python run_web.py --car --max-speed 36 --back-up   # a board with hairpins
 python run_web.py --video data/4.mp4  # with a recorded video (rehearsal)
 ```
 
@@ -185,7 +205,7 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
 ## The real car
 
 ```
-  car (camera + WiFi)  -- RTSP video -->  laptop: detection + control (+ web app, next stage)
+  car (camera + WiFi)  -- RTSP video -->  laptop: detection + control + web app
          ^                                   |                 ^
          +---------- UDP commands -----------+                 | HTTP
                                                        phone browser (Start / Stop / view)
@@ -221,11 +241,12 @@ Every START..STOP is recorded to `recordings/` (original + overlay video, `comma
      Each car's camera sits differently; without this the line is often not found.
    - Commit the new `cars/*.toml` file so your teammate has it too.
 3. `python run_car.py --max-speed 40`: autonomous driving. A car with `planner = true` in its `cars/*.toml` file uses the
-   turn planner; `--old-rules` drives with the older corner rules, to compare. Try 40 % first, then 50 %.
+   turn planner; `--old-rules` drives with the older corner rules, to compare. Try 30 % first, then 40 %.
+   `--back-up`: for a board with hairpins, the car backs up a little in a bend it cannot make in one go.
    **Starts stopped**; `Space` start/stop,
    `+` / `-` raise / lower the top speed by 10 % while driving (it slows down in turns in proportion),
    `Q` stop and quit. `M` = manual: **hold** `W` forward / `S` backward, `A` / `D` steer; release = stop.
-   Reverse exists only in manual driving. Everything is recorded to `recordings/`.
+   Everything is recorded to `recordings/`.
 
 Do not run the manufacturer's phone app at the same time. Rehearse without a car:
 `python check_car.py --video data/4.mp4`, `python run_car.py --video data/4.mp4`.
@@ -235,7 +256,7 @@ USB tethering phone-laptop, or a second WiFi adapter on the laptop.
 
 **Safety:** the car stops on Space / Q, when the program ends or crashes, when the video freezes
 for 0.5 s, and when the control loop stops sending commands for 0.5 s (watchdog). It never goes above
-the speed limit. In autonomous driving it reverses only to find a lost line: it stops, backs up slowly
+the speed limit. In autonomous driving it reverses only with `--back-up` in a tight bend (a few cm), and to find a lost line: it stops, backs up slowly
 and straight for up to 3 s (the way it came) until the line is in view again, and stops if it still is not.
 
 ## Credits

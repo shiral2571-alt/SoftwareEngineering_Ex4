@@ -2,7 +2,7 @@
 
 **Project:** The Amazing Race – Real-time Autonomous Control of an FPV RC Car
 **Course:** Software Engineering, Ex4
-**Version:** 0.1 (Stage 1 draft)
+**Version:** 1.0 (2026-12-27, submission)
 
 ---
 
@@ -26,7 +26,7 @@ See the [README](../README.md#scope) for in/out of scope.
 | Frame source | Anything that yields frames: video file, simulator, RTSP stream from the car |
 | Command sink | Anything that receives `(wheel, speed)`: the car (UDP), the simulator, or a log only |
 | Wheel | Steering command in percent: 0 % = full left, 50 % = straight, 100 % = full right (e.g. 55 % = slightly right) |
-| Speed | Throttle in percent: 0 % = stopped, 100 % = maximum allowed speed. Negative = reverse, used only to find a lost line (FR-13) and in manual testing |
+| Speed | Throttle in percent: 0 % = stopped, 100 % = maximum allowed speed. Negative = reverse, used only to find a lost line (FR-13), in a bend the car cannot make in one go (FR-13a) and in manual testing |
 | Road / lane | The drivable area between the two **solid edge lines**. The car may use both lanes (both sides of the dashed line) |
 | Middle line | The **dashed center line**. It is the path the car follows |
 | Lap | One full round of the track, back to the start line |
@@ -121,7 +121,8 @@ frame-source and command-sink interfaces.
 | FR-10a | The system shall need no knowledge of the track layout, start point or driving direction: the car is placed anywhere on the track facing along the road, the user presses Start, and it follows the dashed line ahead of it. |
 | FR-11 | The controller shall compute Wheel (0–100 %) from the middle line's offset from the image center and its heading. |
 | FR-12 | The controller shall compute Speed (0–100 %, forward only) so that the car is slower in sharp turns and faster on straights. |
-| FR-13 | When the line is lost, the controller shall stop briefly, then back up slowly and straight (the way the car came) until the line is in view again. If the line is still lost after a configurable time, it shall stop the car. Reversing is allowed in autonomous driving only for this recovery. (Alternative, configurable: drive slowly in a circle toward the last side.) |
+| FR-13 | When the line is lost, the controller shall stop briefly, then back up slowly and straight (the way the car came) until the line is in view again. If the line is still lost after a configurable time, it shall stop the car. Reversing is allowed in autonomous driving only for this recovery and FR-13a. (Alternative, configurable: drive slowly in a circle toward the last side.) |
+| FR-13a | When switched on (`--back-up`, for boards with hairpins) and no forward steering plan stays on the road, the controller shall stop, back up a few centimetres and plan again; at most 3 times in a row without progress. Off by default. |
 | FR-14 | Controller gains, speed limits and detection thresholds shall be configurable in one config file, without code changes. |
 
 ### 3.4 Overlay and recording
@@ -139,7 +140,7 @@ frame-source and command-sink interfaces.
 | FR-20 | The web app shall open in a phone browser with no installation. |
 | FR-21 | The web app shall have Start and Stop buttons for the autonomous run. Stop shall always stop the car immediately. |
 | FR-22 | The web app shall show the live overlay video and the current Wheel/Speed. |
-| FR-23 | The web app shall let the user choose the speed limit (e.g. slow / normal / fast) before a run. |
+| FR-23 | The web app shall let the user choose the speed limit (e.g. slow / normal / fast) before a run. Speed limit and `--back-up` can also be given when the app is started. |
 | FR-24 | The web app shall show the status: connected / running / lane lost / stopped. |
 | FR-24a | If the phone stops communicating with the laptop for a configurable time (default 3 s) while driving, the car shall stop. |
 
@@ -235,9 +236,10 @@ frame-source and command-sink interfaces.
 | Race | Maximize laps in 1 minute; all runs recorded | NFR-9, FR-17–FR-19 |
 
 ## 7. Open questions
-- Real RTSP resolution/frame rate and latency (A-1).
-- Exact steering range and throttle-to-speed relation of our car (A-2).
-- Race-day track: printed mat or hand-drawn board, and which layout? (C-5, A-4)
+- ~~Real RTSP resolution/frame rate and latency (A-1).~~ **Resolved:** 25 frames/s (the stream says 30), video delay 225 ms with ffmpeg,
+  0.28 s from a command until the camera shows its effect.
+- ~~Exact steering range and throttle-to-speed relation of our car (A-2).~~ **Resolved:** measured from above, in `cars/WL_FPV_CAR_64898598.toml`.
+- ~~Race-day track: printed mat or hand-drawn board, and which layout?~~ **Resolved:** the final is on the hand-drawn board with hairpins.
 - ~~One lane or the whole road?~~ **Resolved:** the car may drive anywhere between the two solid
   edge lines; the algorithm follows the dashed center line.
 - How laps are counted during the race (by staff, or should we detect the start line?).

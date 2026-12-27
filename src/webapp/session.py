@@ -91,7 +91,7 @@ class CarBackend:
 
         self.src = LatestFrameSource(video_url or cfg.car.video_url, open_timeout=5, **video_source_args(cfg.car))
         self.link = CarLink(cfg.car)
-        self.fps = self.src.reported_fps or 25.0
+        self.fps = cfg.car.video_fps or self.src.reported_fps or 25.0
         self.size = self.src.size
 
     def read(self):

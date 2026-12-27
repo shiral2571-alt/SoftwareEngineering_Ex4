@@ -27,7 +27,7 @@ scarce (shared cars, batteries, track availability) and mistakes on the car can 
 
 ### Level 1: unit and integration tests (automatic)
 
-Run: `python -m pytest` (about 25 s, 152 tests). No car, no video files, no network needed: test inputs
+Run: `python -m pytest` (about 25 s, 174 tests). No car, no video files, no network needed: test inputs
 are generated (`tests/synthetic.py` draws FPV road frames with the same camera model as the
 detector; the car is replaced by a local UDP listener; video files are written on the fly).
 
@@ -35,14 +35,14 @@ detector; the car is replaced by a local UDP listener; video files are written o
 |---|---|---|---|
 | `test_lane_detector.py` | 16 | finds the dashed line on board and mat, shifted, curved, with long dashes (white board); **does not follow a solid line** next to the car; same result at any resolution; edge fallback; hold → lost; image/floor paths agree | FR-7..FR-10, FR-8a, FR-8b |
 | `test_controller.py` | 33 | straight line → wheel 50 %; right/left symmetric; slower in turns; output always in range; lost line → back up straight → stop; speed limit = real top speed; steering dead zone; corner look-ahead and **geometric turn-in** (waits while the line is off to the other side); sharp-turn and **in-the-bend** full lock; committed turn holds through a lost line and ends when the line is straight / after the angle turned; hairpin entry; **planned hairpin**: off by default, latches only after a vote, approaches on the outside, turns in without a line, released only by real dashes | FR-11..FR-13, NFR-5 |
-| `test_planner.py` | 27 | turn planner on a small car model: a solid line ahead of the memory continues it out of a hairpin; lowest speed in a turn (`--turn-min`) never above the limit; straight → wheel 50 %; turns in before a corner and slows down; **tight corners inside the road**, both sides; corner remembered when the camera sees 1 frame in 10; frozen (hold) line, solid-line guess and a single wrong frame do not steer; solid lines correct the memory; prediction = speed × delay; a stopped car does not move in the memory; no line → backs up; switched on by the car's file; faster than the camera | FR-11..FR-13, NFR-1 |
+| `test_planner.py` | 35 | turn planner on a small car model: a solid line ahead of the memory continues it out of a hairpin; lowest speed in a turn (`--turn-min`) never above the limit; straight → wheel 50 %; turns in before a corner and slows down; **tight corners inside the road**, both sides; corner remembered when the camera sees 1 frame in 10; frozen (hold) line, solid-line guess and a single wrong frame do not steer; solid lines correct the memory; prediction = speed × delay; a stopped car does not move in the memory; no line → backs up; switched on by the car's file; faster than the camera | FR-11..FR-13, NFR-1 |
 | `test_overlay.py` | 6 | yellow line drawn on the middle line; Wheel/Speed HUD changes with the command; black / white / tiny / noise frames do not crash | FR-15, FR-16, NFR-6 |
 | `test_recorder.py` | 2 | CSV columns exactly `time,frame,wheel,speed`, one row per frame; videos written; no copy of a recorded input | FR-17, FR-18 |
 | `test_config.py` | 3 | defaults, TOML overrides, typos rejected | FR-14 |
 | `test_sim.py` | 17 | tracks are drivable loops that never overlap; render size and horizon; steering direction; leaving the road is detected; laps in either direction; **the full pipeline drives a lap**; live view composes | FR-25..FR-27a |
 | `test_manual.py` | 7 | hold W = forward at the limit, hold S = reverse (capped), release = stop; steering held/returns; key names; fallback key hold; override keeps the algorithm running; simulated reverse | (testing tool) |
-| `test_car.py` | 17 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse in autonomous, reverse only with manual permission (protocol and link); disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
-| `test_webapp.py` | 11 | page has START/STOP/limits; start drives, stop stops; each run recorded; speed limit; **phone disconnect stops the car**; **an error in the loop stops the car** and is shown; MJPEG frames; laps from Start | FR-20..FR-24a, NFR-4 |
+| `test_car.py` | 18 | packet bytes and XOR checksum match the starter repo; percent → byte mapping and calibration; never reverse in autonomous, reverse only with manual permission (protocol and link); disarmed = stop only; 25 Hz heartbeat; watchdog stop; speed limit; stop burst on close; newest-frame video; bad URL fails fast; **video file → pipeline → UDP to a fake car** | FR-3, FR-4, NFR-3..NFR-5 |
+| `test_webapp.py` | 13 | page has START/STOP/limits; speed and back-up options reach the controller; car videos saved at the real frame rate; start drives, stop stops; each run recorded; speed limit; **phone disconnect stops the car**; **an error in the loop stops the car** and is shown; MJPEG frames; laps from Start | FR-20..FR-24a, NFR-4 |
 | `test_calibrate.py` | 6 | recovers known cameras (horizon, focal, road width) from synthetic pictures; wrong model distorts floor sizes; car camera applied only when asked | per-car calibration |
 | `test_profile.py` | 8 | car WiFi name parsing; per-car file write/update/load; uncalibrated car keeps defaults; two cars do not mix; car choice order (--car, pictures folder, WiFi); university WiFi is not a car; typo in a car file is an error | per-car calibration |
 | `test_gyro.py` | 4 | camera gyro: yaw from the background shift (sign, size), reset; committed turn ends after `corner_max_turn` degrees, not after a fixed time | FR-11 |
@@ -118,7 +118,7 @@ Safety behaviour is tested automatically (level 1) **before** it is trusted on t
 | Phone disconnects | car stops after 3 s | `test_phone_disconnect_stops_the_car` |
 | ffmpeg missing on the race laptop | video still works (OpenCV, more delay), warning printed | `test_missing_ffmpeg_falls_back_to_opencv_instead_of_failing` |
 | Video freezes | car stops after 0.5 s | CarBackend / run_car (manual check on the car: cover the camera / walk out of WiFi range) |
-| Speed | never above the limit; reverse only for the lost-line recovery (or manual) | `test_speed_limit`, `test_never_reverse`, `test_normal_driving_never_asks_to_reverse`, `test_link_reverses_only_in_manual`, `test_sim_backend_reverses_only_when_allowed` |
+| Speed | never above the limit; reverse only for the lost-line recovery, `--back-up` in a tight bend, or manual | `test_speed_limit`, `test_never_reverse`, `test_normal_driving_never_asks_to_reverse`, `test_link_reverses_only_in_manual`, `test_sim_backend_reverses_only_when_allowed` |
 | Line lost | stop, back up straight up to 3 s, then stop | `test_lost_line_backs_up_straight_then_stops` |
 
 On the car: first runs at low speed limit, someone's hand next to Space / STOP, open floor.
@@ -132,7 +132,8 @@ On the car: first runs at low speed limit, someone's hand next to Space / STOP, 
 | FR-3 | `test_video_source_gives_newest_frames`; check_car step 1 on the car |
 | FR-4, NFR-3 | `test_car.py` (packets, heartbeat, fake car) |
 | FR-7 .. FR-10a | `test_lane_detector.py`; videos by eye; simulator benchmark (random starts) |
-| FR-11 .. FR-13 | `test_controller.py`; simulator benchmark and recovery test |
+| FR-11 .. FR-13 | `test_controller.py`, `test_planner.py`; simulator benchmark and recovery test |
+| FR-13a | back-up tests in `test_planner.py`; drives on the hairpin board filmed from above |
 | FR-14 | `test_config.py` |
 | FR-15, FR-16 | `test_overlay.py`; overlay videos |
 | FR-17 .. FR-19 | `test_recorder.py`, `test_each_run_is_recorded` |
@@ -178,11 +179,12 @@ banner when the laptop is gone.
 |---|---|
 | Detection correctness on real videos is checked by eye only | hand-labelled frame set (planned) |
 | `run_sim.py` uses a generic car | `benchmark_car.py`: car, delay and boards measured from overhead videos; `--wrong` = every measurement 10-25 % wrong |
-| The turn planner was checked only in the simulator and on recordings | first drive: planner and `--old-rules` one after the other, several runs each |
+| Few repeated drives per setting (often 1-3) | the results say how many; a rehearsal on the race board before the race |
+| The hairpin options were not yet driven from the phone | `test_run_web_passes_speed_and_back_up_to_the_session`; rehearse with the phone before the race |
 | Each car differs (camera, motor, steering per side) | one calibration file per car in `cars/`, picked by its WiFi |
 | Mat detection weaker than board | race is expected on the board; keep mat in the benchmark |
 | Car WiFi accepts one client; campus WiFi isolates devices | USB tethering / second adapter / hotspot (README) |
 | High speed + latency fails in the simulator | race speed chosen from the real-car tests, not higher |
 | One car run is not proof (2026-12-23: limit 30 % went off the board once after a false "hairpin", 50 % drove well) | repeat runs on the race track before choosing the race speed; judge from several runs, not one |
-| Pink-board hairpins still fail | the race track (2026-12-23) has no hairpins |
+| Hairpins work only with `--back-up` and not at every try | 30 % for a clean lap, 36 % for more laps; see [conclusions](conclusions.md) |
 | macOS not tested | CI on Linux; partner runs the suite on her machine |

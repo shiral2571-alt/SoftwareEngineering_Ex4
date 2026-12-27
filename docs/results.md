@@ -462,6 +462,8 @@ a drive. Over both sessions: 1 clean 60 s run, 4 segments that left the board. N
 
 ## Conclusions (so far, 2026-12-23)
 
+> Older state, kept as history. The final conclusions are in [conclusions.md](conclusions.md).
+
 - **What works:** the same pipeline (bird's-eye lane detector -> pure pursuit with corner rules -> UDP) runs on
   recorded videos, in the simulator and on the real car, at 7-9 ms per frame. On the race-like track the car
   drives autonomously at a 50 % limit, ~3-4 laps per minute, which meets the pass criterion (one lap < 60 s)
@@ -743,3 +745,173 @@ Next: charge, then the left circle with the normal range, then with 96. Until th
 18.5 s without a stop (frames 520-982, stopped by hand), first drive here with `memory_jump_frames` 25: one full lap in ~14.5 s, filmed from above.
 Between the lines everywhere except the right end of the board, where the car was on the outer line for ~1 s (video 10.1-11.0 s) and came back
 by itself. At 30 % (2026-12-23) it was never on a solid line. One lap only: repeat for a full minute.
+
+### `--steer-range 96` with a charged battery: the circles stay the same (2026-12-24, `20261224-191110_car`)
+
+Driven by hand at 33 % on the hairpin board, filmed from above, same method and scale as before (rear axle):
+
+| | normal range | `--steer-range 96` |
+|---|---|---|
+| left | 16.7 cm | 15.7 cm (full circle, spread 0.7) |
+| right | 11.6 cm | 11.2 cm (1.5 circles, spread 0.5) |
+
+The differences are about as large as the measuring error, so the steering is already at its mechanical limit with the normal range. The crawling at
+18:23 did not come back after charging: it was the battery. The recording does not store the steering bytes; 96 is what was planned for this drive.
+The hairpin board would need ~10 cm. (Corrected below: a path exists with the present circles.)
+
+### Hairpin board: a path exists, but the bends must be known earlier (2026-12-24, calculation only, not driven)
+
+The final competition is on this board, so it stays the goal. Calculated on the board's real shape, clockwise, circles 11.6 / 16.7 cm. "Distance" = car
+centre to middle line; the car's side reaches the solid line at ~3 cm, its centre at 6 cm.
+
+- **Best possible path** (search over position, heading and gradual steering, whole lap known, no delay): at most 3.4 cm, none found within 3.0 cm.
+  So the board can be driven with the centre well inside, but the car's side touches the solid line.
+- **Planner in a closed loop** (perfect line, delay 0.28 s, slower in turns, limit 36 %, 2 starts each), largest distance in cm:
+
+| planner | line seen | first hairpin | left corner after it | second hairpin | time with the centre outside |
+|---|---|---|---|---|---|
+| now | 8 h | 5.3 | 6.3 | 7.0 | 4.7 % |
+| now | 14 h | 5.2 | 6.3 | 6.8 | 4.0 % |
+| `--swing 1.2` | 8 h | 4.2 | 5.3 | 7.6 | 5.1 % |
+| `--swing 1.2` | 14 h | 1.9 | 3.9 | 5.9 | 0 % |
+
+- Seeing further helps only together with a wide entry, and the wide entry helps only when the bend is known early. That fits the car, where
+  `--swing` with the present view started too late.
+- A search over whole sequences of steering (several versions) was not better than the present planner with the present view: dropped.
+- With a perfect line every run finished the lap. The car does not, so on the car the seen / remembered line is part of the failure, not only the circles.
+- Options: a short back-up in the bend (only if reversing is allowed), or remembering the road from the previous lap (needs a first lap). The back-up is built, see below.
+
+### `--back-up`: short back-up in a tight bend (2026-12-24, built and calculated, not driven yet)
+
+Reversing, choosing the direction and touching the line are allowed in the competition. When the best forward plan leaves the middle line by more than
+1.3 h (4 cm), the planner imagines short back-ups (1.5 / 2.5 / 3.5 h; wheel left, straight, right), plans forward again from the end of each, and takes the
+best one only if it is at least 0.5 h better, 3 pictures in a row. Stop, back up, stop and turn the wheels, drive on. At most 3 tries without
+progress. No corner rules and nothing about this board.
+
+Calculation on the board's real shape (perfect line seen 8 h ahead, delay 0.28 s, limit 36 %, 3-4 starts):
+
+| circles right / left | | laps | centre outside the road | time per lap |
+|---|---|---|---|---|
+| 11.7 / 16.8 cm | without | 4/4 | 4.8 % | 21 s |
+| 11.7 / 16.8 cm | with | 4/4 | 0.9 % | 40 s |
+| 13.4 / 19.2 cm (15 % wider) | without | 0/4 | - | - |
+| 13.4 / 19.2 cm | with | 4/4 | 4.1 % | 47 s |
+
+If the car really reverses at 0.7 or 1.4 x the expected speed it still works; at 0.4 x with the wider circles 2/3; if it does not move backward, 0/3.
+
+**The car hardly reversed until now.** Image motion of the floor: at -30 % straight 0-0.5 h/s, on the hairpin board (`20261221-202519`, frames
+1166-1236) nothing for 3 s; -40 % by hand 0-0.6 h/s. The course's reverse bytes give much less power than the same % forward. The car's file now has
+`throttle_reverse_min` 0x78 / `_full` 0x58 = as strong as forward. To check on the car. This also makes the lost-line recovery stronger.
+
+Replay of today's drives: on the hairpin board it would have started before the bends the car missed (`174812` frame 476, `175705` 468, 551, 1501,
+1849); on the white board (`184744`, 485 frames) never. The image simulator was not run (car at the track).
+
+### `--back-up` on the car: it backs up, but too late and too little (2026-12-24, `20261224-194751_car`, limit 36 %)
+
+No lap. Filmed from above, car position followed on the board: it left the right hairpin over the outer line (~frame 1445), started the first back-up only
+at frame 1529, already beside the road, went to and fro there for ~8 s, then crossed to another road and left the board. Two causes:
+1. **Too late.** The back-ups were compared by the largest distance from the line, which contains the place where the car already stands, so no back-up
+   looked better. Now: by how much of the plan is off the road (`plan_back_gain` 0.4 = 40 % less). Replay: starts at frame 1448, in the hairpin
+   (`174812`: 418 instead of 476); on the white board still never.
+2. **Too little.** Backward the car does only 0.27-0.48 of the expected distance (6 back-ups measured from above). `plan_back_pace` = 0.35.
+
+New calculation with the camera's field of view, solid lines, noise and missing dashes (the first one assumed the line is always seen). Start points
+on the bottom straight, 6 each, reverse speed 0.35: with back-up 6/6 laps (33 s, centre off the road 3.4 % of the time), circles 15 % wider 6/6 (38 s,
+7.3 %). Without back-up 2/5 and 3/5. If the real reverse speed is 0.25: 5/6 and 2/6; 0.5: 6/6 and 4/6. Not driven yet with these values.
+
+### Hairpin board: two laps in a row (2026-12-24, `20261224-200338_car`, `--max-speed 36 --back-up`, clockwise)
+
+First laps on this board, with the corrected back-up (commit 94c8908). Filmed from above; every 6th frame registered to the board and the car's position
+measured: **lap 1 28.2 s, lap 2 27.4 s, both without a hand on the car (2 laps in 55.6 s)**, with 7 back-ups. The recorded drive starts at frame 218; the
+video begins at about frame 545.
+- Car centre more than 6 cm from the middle line (= beyond the solid line) 14.5 % of the time, at most 8.4 cm: mostly after the bottom left hairpin
+  (video 8-14 s and 38-41 s). Accuracy about 0.5 cm.
+- End, third lap (frames 1912-1984): just before the top right corner the seen line hooked to the left for a few pictures (dashes joined to the solid
+  line), the car steered left (Wheel 20-27 %), entered the right corner wide and left over the outer line. The lost-line recovery backed up and
+  found the line again (frame 2048); then the drive was stopped.
+- One drive only: repeat before changing anything. Candidate fix if it happens again: ignore a sudden hook at the far end of the seen line.
+
+### Hairpin board, three more tries: light on the ink (2026-12-24, `20261224-201040_car`, same command)
+
+1. Frames 162-1561: one lap (~34 s), then in the second lap over the inner solid line after the left corner, between two roads and off the top.
+2. Frames 2028-2523: off at the bottom right corner, on the long straight's end.
+3. Frames 2783-4163: off at the same corner, pushed back by foot at ~21-26 s (so not a valid lap), off again at the top.
+
+Same cause at the bottom right corner every time: on the long straight the ceiling light shines on the ink, so the dashes look as bright as the board.
+The detector found them in only 16-29 % of the pictures and offered the solid line instead; the car reached the corner without knowing the line.
+`[car] min_line_contrast` = 20 instead of 40, only for this car's camera (dashes seen, % of the pictures; "on a solid line" stayed 0 everywhere):
+
+| | 40 | 25 | 20 |
+|---|---|---|---|
+| straight, tries 1 / 2 / 3 | 16 / 20 / 29 | 43 / 64 / 69 | 52 / 78 / 87 |
+| hairpin board, good drive | 43 | 66 | 73 |
+| easy board | 96 | 96 | 96 |
+| white board | 44 | 62 | 62 |
+
+Course videos are not affected. The exit of try 1 (memory slipped to the strip between the roads after the left corner) is not solved separately.
+Replay only; not driven yet.
+
+### Hairpin board: three laps in a row, two minutes without a hand (2026-12-24, `20261224-202607_car`, `--max-speed 36 --back-up`)
+
+With `min_line_contrast = 20`. Drive frames 339-3328 (120 s), stopped by hand on the board. Laps from the video above: **35.7, 40.8, 42.3 s**, 14
+back-ups, never off the board. Centre more than 6 cm from the middle line about 18 % of the time, up to ~2-3 cm beyond the solid line (after both
+hairpins, left corner, once the top right corner); seconds 4-10 not measured (phone moved, tracking failed). The bottom right corner, where the
+three tries at 20:10 failed, was driven three times without leaving the road.
+Slower than the drive at 20:03 (28.2 + 27.4 s, 7 back-ups): most time goes into extra back-ups on the road between the hairpins.
+
+### Hairpin board: keeping the car's centre inside the solid lines (2026-12-25, calculation only, not driven)
+
+Team rule from now on: a part of the car may cross the line a little in a bend, **the car's centre may not**. In the 120 s drive at 36 % the centre was
+more than 6 cm from the middle line 17.8 % of the time (over 7 cm: 5.8 %, over 8 cm: 1.4 %), at the sharp corners and hairpins, partly while
+standing before a back-up. Closed-loop calculation on the board's real shape, 4 starts each, `--back-up`; share of the time over 6 cm:
+
+| Limit | reverse as measured (0.35) | same, circles 15 % wider | weaker reverse (0.25) |
+|---|---|---|---|
+| 36 % | 3.8 % | 7.5 % | 10.1 % |
+| 33 % | 4.1 % | 10.1 % | - |
+| 30 % | **0.6 %** | **3.3 %** | **2.0 %** |
+| 28 % | 0.3 % | 1.1 % | - |
+
+The lap time hardly changes (33 -> 34 s): fewer back-ups are needed. Next drive: `--max-speed 30 --back-up`.
+Risk the calculation does not contain: at a limit of 30 % the turns are driven at 25 %, where this car nearly stood still on 2026-12-23. If it stalls: 32 %.
+Tried and dropped: backing up earlier (`plan_back_from` 1.1 / 0.9, `plan_back_gain` 0.2: 6-7 %), `--turn-min 30` (3.3 %), more reverse power than the
+limit (no clear gain).
+
+### 30 % on the car: hairpin board and white board (2026-12-25)
+
+**Hairpin board** (`20261225-131218_car`, `--max-speed 30 --back-up`, clockwise), measured from the video above (74 s of the 81 s drive):
+
+| | 36 % (2026-12-24, 20:26) | 30 % |
+|---|---|---|
+| First lap | 35.7 s | 46.5 s |
+| Centre more than 6 cm from the middle line | 17.8 % of the time | **3.5-3.9 %** (two measurements) |
+| Largest distance | 9.0 cm | 7.1-7.4 cm |
+
+The whole first lap stayed inside (at most 5.7 cm). Beyond the line once, about 1 cm for ~4 s, after the bottom left hairpin of the second lap.
+Stopped by hand after ~1.5 laps, still on the board. The calculation expected 0.6 % and 34 s: the car is slower in turns than calculated, it did not stall.
+**Race speed: 30 %** - one clean lap in under a minute; 36 % can give two laps, but the centre crosses the line often.
+
+**White board** (`20261225-131441_car`, limit 30 %, no `--back-up`, clockwise): 110 s without a stop, 3 laps of ~34-36 s (from the on-board pictures).
+In the first lap the solid line passed under the camera in the corner beside the chair (frames ~687-750), so the car was over it there; this was not
+filmed from above. The filmed lap (40 s) stays inside. New line contrast 20: dashes seen in 89 % of the pictures.
+The easy board was not driven with the new contrast.
+
+### 50 % on the car, and two ideas: slow before the bend, enter wide (2026-12-25, `20261225-132937_car`, `--max-speed 50 --back-up`)
+
+- **White board** (frames 129-1976, filmed from above): first try one lap, then off the board in the second. Second try ~45 s without leaving the board,
+  laps of ~10.8 s (~5.5 laps/min; 30 %: ~35 s). The car's centre was on or slightly over the outer line at the top and at the lower left in most laps.
+- **Hairpin board** (frames 2262-3055, on-board pictures only, one try): back at the start after ~23 s, but it had left its road in between, and it drove
+  off the board at the first hairpin of the second lap. Not usable for a race.
+
+Slowing before a bend already exists: the speed drops when the plan for the next ~4.5 h contains a strong turn, but only to 83 % of the limit
+(50 -> 41.5 %). Entering wide exists as `--swing` (off). Both tried in the closed-loop calculation, 8 starts, real reverse 0.30:
+
+| | circles as measured | circles 15 % wider | lap |
+|---|---|---|---|
+| 36 %, as now | 8/8 | 4/8 | 32 s |
+| 50 %, 30 % in bends, slowing 7 h before a bend | 8/8 | 4/8 | 31 s |
+| the same + `--swing 1.0` | 7/8 | 4/8 | 28 s |
+| 50 % as driven (4 starts) | 2/4 | 0/4 | 24 s |
+
+Earlier slowing makes 50 % as reliable as 36 %, but not faster in a way that matters, so it is **not in the code**: the time goes into the bends and
+back-ups, not the straights. With `--swing` the lap is shorter in the calculation only; on the car it hurt twice (2026-12-24, without back-ups).
