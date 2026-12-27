@@ -140,3 +140,45 @@ def test_sim_backend_reverses_only_when_allowed():
     for _ in range(10):
         b.apply(50, -40, armed=True, allow_reverse=True)  # lost-line recovery
     assert b.sim.speed < 0
+
+
+def test_run_web_passes_speed_and_back_up_to_the_session(monkeypatch):
+    """The phone must be able to drive the hairpin board: same options as run_car.py."""
+    import sys
+
+    import run_web
+    seen = {}
+
+    class FakeApp:
+        def run(self, **_):
+            pass
+
+    def fake_create_app(session):
+        seen.update(limit=session.status.speed_limit, back=session.pipe.controller.cfg.plan_back)
+        return FakeApp()
+
+    monkeypatch.setattr(run_web, "create_app", fake_create_app)
+    monkeypatch.setattr(run_web, "local_addresses", lambda *_: [])
+    monkeypatch.setattr(sys, "argv", ["run_web.py", "--no-record", "--max-speed", "36", "--back-up"])
+    run_web.main()
+    assert seen == {"limit": 36.0, "back": True}
+
+
+def test_car_videos_use_the_real_frame_rate(monkeypatch):
+    """Our car's stream says 30 frames/s but sends 25: the car's file decides."""
+    import src.car.link
+    import src.car.video
+    from src.webapp.session import CarBackend
+
+    class FakeSource:
+        reported_fps, size, fps = 30.0, (640, 360), 25.0
+
+        def __init__(self, *_, **__):
+            pass
+
+    monkeypatch.setattr(src.car.video, "LatestFrameSource", FakeSource)
+    monkeypatch.setattr(src.car.link, "CarLink", lambda *_: None)
+    cfg = Config()
+    assert CarBackend(cfg).fps == 30.0
+    cfg.car.video_fps = 25.0
+    assert CarBackend(cfg).fps == 25.0

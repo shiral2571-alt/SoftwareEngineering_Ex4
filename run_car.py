@@ -96,7 +96,7 @@ def main() -> None:
     pipe = Pipeline(cfg)
     pipe.controller.set_speed_limit(limit)
     out_dir = None if args.no_record else new_run_dir(args.out, "car")
-    rec = Recorder(out_dir, src.reported_fps or 25.0, src.size, save_original=True) if out_dir else None
+    rec = Recorder(out_dir, car.video_fps or src.reported_fps or 25.0, src.size, save_original=True) if out_dir else None
     if out_dir and car_name:  # which car recorded this (calibrate_camera.py --video can use it)
         (out_dir / CAR_FILE).write_text(car_name, encoding="utf-8")
     modes, times = Counter(), []

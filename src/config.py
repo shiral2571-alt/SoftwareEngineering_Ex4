@@ -251,6 +251,9 @@ class CarConfig:
     video_backend: str = "opencv"
     video_scale_width: int = 640
     video_low_delay: bool = True
+    # Frames per second the camera really sends, for the recorded videos (0 = believe the stream). Our car's stream
+    # says 30 but sends 25: the videos ran 1.2 x too fast and did not match the times in commands.csv.
+    video_fps: float = 0.0
     # This car's camera model (from `python calibrate_camera.py`); 0 = use [vision] horizon / focal.
     # Applied only when driving the car (run_car, check_car, run_web --car), so the course videos
     # keep their own camera model.
