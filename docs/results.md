@@ -462,6 +462,8 @@ a drive. Over both sessions: 1 clean 60 s run, 4 segments that left the board. N
 
 ## Conclusions (so far, 2026-12-23)
 
+> Older state, kept as history. The final conclusions are in [conclusions.md](conclusions.md).
+
 - **What works:** the same pipeline (bird's-eye lane detector -> pure pursuit with corner rules -> UDP) runs on
   recorded videos, in the simulator and on the real car, at 7-9 ms per frame. On the race-like track the car
   drives autonomously at a 50 % limit, ~3-4 laps per minute, which meets the pass criterion (one lap < 60 s)

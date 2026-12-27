@@ -45,7 +45,7 @@ camera frame → detect lane center → compute steering (wheel) + speed → sen
 
 ## Layout (created; adjust as decisions are made)
 ```
-docs/        SRS, simulator review, testing strategy, results + conclusions, blueprint_notes.md
+docs/        SRS, simulator review, testing strategy, benchmark.md (training + benchmark), results.md (every drive), conclusions.md (final), blueprint_notes.md
 src/vision/  middle-line detection (lane_detector.py), overlay drawing (overlay.py), camera gyro (gyro.py)
 src/core/    sources.py (frame sources), pipeline.py (one loop step), recorder.py (videos + CSV)
 src/config.py  all parameters + defaults; config.toml (repo root) overrides them
@@ -141,12 +141,15 @@ Next steps, in order:
 3. White board: **works clockwise at 30 %** (~3 laps, never on a solid line). Fails counter-clockwise.
    40 %: one lap in ~14.5 s, ~1 s on the outer line at the right end (2026-12-24). Try 35 % for a full minute.
    50 %: ~10.8 s per lap for 45 s, centre often on the outer line; an earlier try left the board (2026-12-25).
-4. Choose the race speed, record the demo, README/results/conclusions, submit. Quit `run_car.py` with `Q`, or the recording breaks.
+4. README, conclusions and benchmark documents are written (2026-12-27; checklist of all assignment items in the README). Left: agree on 30 or 36 %, record the demo in class, submit.
+   Phone: `run_web.py --car --max-speed 30 --back-up` (new options, not yet driven from a phone; opens at 30 % with `--car`). Quit `run_car.py` with `Q`, or the recording breaks.
 Open: on the easy board the car almost stood still for ~2 s in one corner every lap (bump, or too little power at full lock?).
 Always drive clockwise if the direction is free: left-hand corners are the weak side on every board.
 Numbers, root causes and what was tried and dropped: docs/results.md, last section. **1 h = ~3.2 cm** (older notes assume 4 cm).
 
 ## Status & decisions
+- **Recorded frame rate (2026-12-27):** the car's stream says 30 frames/s but sends 25. `[car] video_fps = 25` (car file) sets the rate of the saved videos;
+  car videos recorded before that play 1.2 x too fast (all frames are there, the times in commands.csv are right).
 - [x] Stage 0 – repo skeleton, `.gitignore`, `requirements.txt`, smoke test.
 - [x] Stage 1 – README (problem & scope), `docs/SRS.md`, `docs/simulator_review.md`.
 - [x] Stage 2 – middle line + Wheel/Speed overlay on recorded FPV video, CSV + overlay video output
@@ -160,7 +163,7 @@ Numbers, root causes and what was tried and dropped: docs/results.md, last secti
 - [x] Stage 6 – phone web app (`run_web.py`): Start/Stop, speed limit, live MJPEG view, status; records each
   Start..Stop; stops on phone silence (3 s), video loss, loop errors. Checked in a mobile browser with the sim.
 - [~] Stage 7 – real car: turn planner drove the easy board for 62 s without a stop, ~5.5 laps (2026-12-23, one run); white board
-  ~3 laps clockwise at 30 % (20:59), hairpin board with `--back-up` 2 laps in 55.6 s, later 3 laps in 119 s (2026-12-24); race speed 30 % chosen (2026-12-25). Still: README/conclusions, demo, submit Sunday.
+  ~3 laps clockwise at 30 % (20:59), hairpin board with `--back-up` 2 laps in 55.6 s, later 3 laps in 119 s (2026-12-24); race speed 30 % chosen (2026-12-25). README, conclusions, benchmark written (2026-12-27). Still: demo, submit Sunday.
 
 Decisions so far:
 - **Turn planner (2026-12-23)** replaces all corner / sharp / hairpin rules when `[control] planner` is on (per car in `cars/*.toml`).
