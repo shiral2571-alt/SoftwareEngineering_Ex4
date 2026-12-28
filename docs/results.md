@@ -889,7 +889,7 @@ limit (no clear gain).
 
 The whole first lap stayed inside (at most 5.7 cm). Beyond the line once, about 1 cm for ~4 s, after the bottom left hairpin of the second lap.
 Stopped by hand after ~1.5 laps, still on the board. The calculation expected 0.6 % and 34 s: the car is slower in turns than calculated, it did not stall.
-**Race speed: 30 %** - one clean lap in under a minute; 36 % can give two laps, but the centre crosses the line often.
+**Speed for this board: 30 %** - one clean lap in under a minute; 36 % can give two laps, but the centre crosses the line often.
 
 **White board** (`20261225-131441_car`, limit 30 %, no `--back-up`, clockwise): 110 s without a stop, 3 laps of ~34-36 s (from the on-board pictures).
 In the first lap the solid line passed under the camera in the corner beside the chair (frames ~687-750), so the car was over it there; this was not

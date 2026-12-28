@@ -5,7 +5,7 @@ around a track: **no human in the loop**. Our computer watches the camera feed, 
 and sends steering and speed commands in real time.
 
 > **Result (2026-12-27):** the real car drives by itself on all three boards we had, at least one full lap in under a minute on each.
-> Best filmed drive: a white board, **five laps in a row in 61 s**, nobody steering.
+> Best filmed drive: a white board, **five laps in a row in 61 s** at 45 % speed, nobody steering.
 > On the hardest one (hairpins): two laps in 55.6 s at best, or one clean lap in 46.5 s. Not every try succeeds.
 > Read the [conclusions](docs/conclusions.md) (2 minutes) or [all drives and numbers](docs/results.md).
 
@@ -19,8 +19,8 @@ python run_car.py --max-speed 30    # Space = start / stop, Q = quit
 
 | Board | Command |
 |---|---|
-| With hairpins | `python run_car.py --max-speed 30 --back-up` (**our race setting**) |
-| Without hairpins | `python run_car.py --max-speed 40` (45 on the white board, 2026-12-27) |
+| With hairpins | `python run_car.py --max-speed 30 --back-up` |
+| Without hairpins | `python run_car.py --max-speed 45` (**driven on 2026-12-27**, white board) |
 | From the phone | `python run_web.py --car --max-speed 30 --back-up`, then open the printed address on the phone |
 | No car? | `python run_sim.py` (simulator) or `python run_web.py` (simulator on the phone) |
 

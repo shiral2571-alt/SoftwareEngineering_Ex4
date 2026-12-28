@@ -36,7 +36,7 @@ Nothing about a specific track is written in the code. What is specific to a car
   turning circle is wider than the hairpins. Backing up solved what better steering could not.
 - **Faster is not better.** On the hairpin board 50 % left the track in the second lap. The time goes into bends and back-ups, not straights.
   36 % is faster than 30 %, but the car's centre was beyond the line 18 % of the time instead of 4 %.
-  We chose 30 % for the race: staying in the lane comes first.
+  So the speed depends on the board: 30 % on the hairpin board, 45 % on the white board (driven on 2026-12-27).
 - **Measure, do not guess.** Reversing failed at first because the real car reversed at only a third of the expected speed. We saw it only when
   we measured it in a video filmed from above.
 - **Light matters.** Ceiling light on the ink hid the dashes of one straight, and the car left the board there again and again. One
