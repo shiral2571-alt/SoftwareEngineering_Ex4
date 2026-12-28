@@ -4,7 +4,8 @@ Software Engineering course, Ex4. A small RC car with a WiFi camera on its roof 
 around a track: **no human in the loop**. Our computer watches the camera feed, finds the lane,
 and sends steering and speed commands in real time.
 
-> **Result (2026-12-25):** the real car drives by itself on all three boards we had, at least one full lap in under a minute on each.
+> **Result (2026-12-27):** the real car drives by itself on all three boards we had, at least one full lap in under a minute on each.
+> Best filmed drive: a white board, **five laps in a row in 61 s** at 45 % speed, nobody steering.
 > On the hardest one (hairpins): two laps in 55.6 s at best, or one clean lap in 46.5 s. Not every try succeeds.
 > Read the [conclusions](docs/conclusions.md) (2 minutes) or [all drives and numbers](docs/results.md).
 
@@ -18,8 +19,8 @@ python run_car.py --max-speed 30    # Space = start / stop, Q = quit
 
 | Board | Command |
 |---|---|
-| With hairpins | `python run_car.py --max-speed 30 --back-up` (clean) or `--max-speed 36 --back-up` (faster) |
-| Without hairpins | `python run_car.py --max-speed 40` |
+| With hairpins | `python run_car.py --max-speed 30 --back-up` |
+| Without hairpins | `python run_car.py --max-speed 45` (**driven on 2026-12-27**, white board) |
 | From the phone | `python run_web.py --car --max-speed 30 --back-up`, then open the printed address on the phone |
 | No car? | `python run_sim.py` (simulator) or `python run_web.py` (simulator on the phone) |
 
@@ -107,7 +108,7 @@ The same code runs on a recorded video, in the simulator, and on the real car; o
 | 7 | Training mechanism and benchmark, simulation and real videos | [docs/benchmark.md](docs/benchmark.md) | done; tuning is by hand, not automatic |
 | 8 | Testing strategy | [docs/testing_strategy.md](docs/testing_strategy.md), `python -m pytest`, automatic on every PR | done |
 | 9 | Races recorded: original video, overlay video, CSV `time,frame,wheel,speed` | `recordings/<date>_car/`, saved by every drive (not in git: large, and people are visible) | done |
-| 10 | Recorded demo in class | overhead phone videos of the drives, kept by the team | in class |
+| 10 | Recorded demo | 2026-12-27, white board: phone video and the car's view side by side, handed in with the recordings | done |
 | 11 | Conclusions | [docs/conclusions.md](docs/conclusions.md), details in [docs/results.md](docs/results.md) | done |
 | – | Smartphone app | `run_web.py` | done; the hairpin options were not yet driven from a phone |
 | – | Notes from a classmate's design document | [docs/blueprint_notes.md](docs/blueprint_notes.md) | – |
@@ -177,7 +178,7 @@ Parameters are in `config.toml`.
 ```bash
 python run_web.py                     # with the simulator (no car needed)
 python run_web.py --car               # with the real car (opens at 30 %)
-python run_web.py --car --max-speed 36 --back-up   # a board with hairpins
+python run_web.py --car --max-speed 30 --back-up   # a board with hairpins
 python run_web.py --video data/4.mp4  # with a recorded video (rehearsal)
 ```
 

@@ -889,7 +889,7 @@ limit (no clear gain).
 
 The whole first lap stayed inside (at most 5.7 cm). Beyond the line once, about 1 cm for ~4 s, after the bottom left hairpin of the second lap.
 Stopped by hand after ~1.5 laps, still on the board. The calculation expected 0.6 % and 34 s: the car is slower in turns than calculated, it did not stall.
-**Race speed: 30 %** - one clean lap in under a minute; 36 % can give two laps, but the centre crosses the line often.
+**Speed for this board: 30 %** - one clean lap in under a minute; 36 % can give two laps, but the centre crosses the line often.
 
 **White board** (`20261225-131441_car`, limit 30 %, no `--back-up`, clockwise): 110 s without a stop, 3 laps of ~34-36 s (from the on-board pictures).
 In the first lap the solid line passed under the camera in the corner beside the chair (frames ~687-750), so the car was over it there; this was not
@@ -915,3 +915,17 @@ Slowing before a bend already exists: the speed drops when the plan for the next
 
 Earlier slowing makes 50 % as reliable as 36 %, but not faster in a way that matters, so it is **not in the code**: the time goes into the bends and
 back-ups, not the straights. With `--swing` the lap is shorter in the calculation only; on the car it hurt twice (2026-12-24, without back-ups).
+
+### White board, five laps in a row, and a printed mat (2026-12-27)
+
+**White board** (`20261227-174219_car`, limit 45 %, clockwise): 64 s without a stop, no reverse command. Laps from a phone video taken from the side:
+12.1, 11.9, 12.1, 12.3, 12.7 s = **five laps in 61 s**. The car was found by its colour in every fourth picture of the phone video; its turns
+match the turns seen by the car's own camera (correlation 0.975, constant offset 3.0 s), so both videos can be shown side by side.
+Between the lines in the 20 pictures checked by eye (four places in every lap), close to the outer line at the right end; not measured in cm.
+Dashes seen in 93 % of the pictures, 11 ms per picture.
+
+**Printed mat** (`20261227-180039_car`, limit 36 %, `--back-up`): not usable. Off the line after a few seconds, put back by hand several times, six
+back-ups in 48 s, dashes seen in 53 % of the pictures. The floor type also flickered between "mat" and "board".
+
+**Laptop:** on an almost empty battery (22 %) a picture of the hairpin board took 52 ms (median, replay) instead of 10-18 ms: too slow for 25 pictures/s.
+Race with the laptop plugged in or full.
