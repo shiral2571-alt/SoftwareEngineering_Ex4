@@ -138,10 +138,11 @@ Next steps, in order:
    A car that crawls = empty battery, charge it.
 2. Easy board: ~3 laps at 40 % with the hairpin fix; drive it once more at 50 % with `dash_max_length` 2.5. It was over the outer line in the
    three sharp right corners at 19:43. Ask the lecturer whether touching the line counts as leaving the lane.
-3. White board: **works clockwise at 30 %** (~3 laps, never on a solid line). Fails counter-clockwise.
+3. White board: **45 %: five laps in 61 s, no stop (2026-12-27, clockwise)**; works at 30 % (~3 laps, never on a solid line). Fails counter-clockwise.
    40 %: one lap in ~14.5 s, ~1 s on the outer line at the right end (2026-12-24). Try 35 % for a full minute.
    50 %: ~10.8 s per lap for 45 s, centre often on the outer line; an earlier try left the board (2026-12-25).
-4. README, conclusions and benchmark documents are written (2026-12-27; checklist of all assignment items in the README). **Race speed decided (2026-12-27): 30 %.** Left: record the demo in class, submit.
+4. README, conclusions and benchmark documents are written (2026-12-27; checklist of all assignment items in the README). **Race speed decided (2026-12-27): 30 %.** Demo filmed and recordings handed in. The printed mat does not work yet (2026-12-27).
+   **Laptop plugged in or full when racing:** at 22 % battery a picture took 52 ms instead of 10-18.
    Phone: `run_web.py --car --max-speed 30 --back-up` (new options, not yet driven from a phone; opens at 30 % with `--car`). Quit `run_car.py` with `Q`, or the recording breaks.
 Open: on the easy board the car almost stood still for ~2 s in one corner every lap (bump, or too little power at full lock?).
 Always drive clockwise if the direction is free: left-hand corners are the weak side on every board.
